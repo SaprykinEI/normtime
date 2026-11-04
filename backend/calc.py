@@ -21,6 +21,7 @@ def _r(x, n=2):
 def compute_report(study: dict, measurements: list, categories: list) -> dict:
     cat_map = {c["id"]: c for c in categories}
     shift_sec = study["shift_minutes"] * 60
+    net_sec = study["net_minutes"] * 60
     unit = study["unit"]
     finished = [m for m in measurements if m.get("end_at")]
     active = next((m for m in measurements if not m.get("end_at")), None)
@@ -54,11 +55,9 @@ def compute_report(study: dict, measurements: list, categories: list) -> dict:
     cv = (pstdev(rates) / mean(rates) * 100) if len(rates) >= 2 and mean(rates) > 0 else None
     stability = (max(rates) / min(rates)) if len(rates) >= 2 and min(rates) > 0 else None
 
-    planned_non_main = (study.get("planned_pz_min", 0) + study.get("planned_rest_min", 0)
-                        + study.get("planned_aux_min", 0)) * 60
-    v1_main_sec = max(0.0, shift_sec - planned_non_main)
+    v1_main_sec = net_sec
     v2_share = by_kind["main"] / total if total > 0 else None
-    v2_main_sec = shift_sec * v2_share if v2_share is not None else None
+    v2_main_sec = net_sec * v2_share if v2_share is not None else None
 
     def norm(prod, sec):
         return prod * sec / 3600 if prod is not None and sec is not None else None
@@ -87,7 +86,7 @@ def compute_report(study: dict, measurements: list, categories: list) -> dict:
     structure = [{
         "kind": k, "observed_sec": _r(by_kind[k], 1),
         "share": _r(by_kind[k] / total, 4) if total > 0 else None,
-        "shift_sec": _r(shift_sec * by_kind[k] / total, 1) if total > 0 else None,
+        "net_sec": _r(net_sec * by_kind[k] / total, 1) if total > 0 else None,
     } for k in KINDS]
 
     warnings = []
@@ -110,12 +109,11 @@ def compute_report(study: dict, measurements: list, categories: list) -> dict:
     if cv is not None and cv > 20:
         warnings.append({"level": "warning", "code": "unstable",
                          "text": f"Высокий разброс производительности между замерами (коэффициент вариации {round(cv, 1)}%). Рекомендуется провести дополнительные замеры."})
-    if planned_non_main >= shift_sec:
-        warnings.append({"level": "warning", "code": "planned_too_big",
-                         "text": "Нормативные затраты на вспомогательную работу, отдых и ПЗ-время не меньше продолжительности смены."})
 
     return {
         "shift_sec": shift_sec,
+        "worktime": {"shift_sec": shift_sec, "net_sec": net_sec, "other_sec": shift_sec - net_sec,
+                     "net_share": _r(net_sec / shift_sec, 4), "comment": study.get("other_time_comment", "")},
         "unit": unit,
         "total_sec": _r(total, 1),
         "finished_count": len(finished),
@@ -129,9 +127,6 @@ def compute_report(study: dict, measurements: list, categories: list) -> dict:
             "numbers": [m["number"] for m in main_unit],
         },
         "variant1": {
-            "planned_pz_min": study.get("planned_pz_min", 0),
-            "planned_rest_min": study.get("planned_rest_min", 0),
-            "planned_aux_min": study.get("planned_aux_min", 0),
             "main_sec": _r(v1_main_sec, 1), "norm": _r(norm(productivity, v1_main_sec), 2),
         },
         "variant2": {"main_share": _r(v2_share, 4), "main_sec": _r(v2_main_sec, 1),

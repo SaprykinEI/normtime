@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { todayStr } from "@/lib/format";
+import WorkTimeFields, { workTimeFromStudy, validateWorkTime, workTimePayload } from "@/components/WorkTimeFields";
 
 const UNITS = ["шт.", "кг", "м", "м²", "упак.", "л", "т", "комплект", "операция"];
 
@@ -19,20 +20,17 @@ export function initialForm(s) {
   return {
     title: s?.title || "", employee_name: s?.employee_name || "", position: s?.position || "",
     department: s?.department || "", date: s?.date || todayStr(),
-    hours: s ? String(Math.floor(s.shift_minutes / 60)) : "8", minutes: s ? String(s.shift_minutes % 60) : "0",
+    ...workTimeFromStudy(s),
     unit: s?.unit || "шт.", note: s?.note || "",
     min_measurements: String(s?.min_measurements ?? 5), min_main_minutes: String(s?.min_main_minutes ?? 30),
   };
 }
 
 function validate(f) {
-  const e = {};
+  const e = validateWorkTime(f);
   if (!f.title.trim()) e.title = "Укажите название исследования";
   if (!f.employee_name.trim()) e.employee_name = "Укажите ФИО сотрудника";
   if (!f.date) e.date = "Укажите дату";
-  const h = Number(f.hours), m = Number(f.minutes);
-  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 24 || m < 0 || m > 59 || h * 60 + m < 1 || h * 60 + m > 1440)
-    e.shift = "Смена: от 1 минуты до 24 часов (минуты 0–59)";
   if (!f.unit.trim()) e.unit = "Укажите единицу измерения";
   if (!(Number(f.min_measurements) >= 1)) e.min_measurements = "Не менее 1";
   if (!(Number(f.min_main_minutes) >= 1)) e.min_main_minutes = "Не менее 1 мин";
@@ -42,10 +40,13 @@ function validate(f) {
 export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
   const [f, setF] = useState(() => initialForm(study));
   const [errors, setErrors] = useState({});
-  const set = (k) => (e) => {
-    setF((p) => ({ ...p, [k]: e.target.value }));
-    setErrors((p) => ({ ...p, [k]: undefined, ...(k === "hours" || k === "minutes" ? { shift: undefined } : {}) }));
+  const ERR_KEY = { hours: "shift", minutes: "shift", netHours: "net", netMinutes: "net" };
+  const update = (k, val) => {
+    setF((p) => ({ ...p, [k]: val }));
+    setErrors((p) => ({ ...p, [k]: undefined, ...(ERR_KEY[k] ? { [ERR_KEY[k]]: undefined } : {}),
+      ...(k !== "otherComment" ? { net: undefined } : {}) }));
   };
+  const set = (k) => (e) => update(k, e.target.value);
 
   const submit = (e) => {
     e.preventDefault();
@@ -54,10 +55,8 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
     if (Object.keys(errs).length) return;
     onSubmit({
       title: f.title, employee_name: f.employee_name, position: f.position, department: f.department,
-      date: f.date, shift_minutes: Number(f.hours) * 60 + Number(f.minutes), unit: f.unit, note: f.note,
+      date: f.date, ...workTimePayload(f), unit: f.unit, note: f.note,
       min_measurements: Number(f.min_measurements), min_main_minutes: Number(f.min_main_minutes),
-      planned_pz_min: study?.planned_pz_min ?? 0, planned_rest_min: study?.planned_rest_min ?? 0,
-      planned_aux_min: study?.planned_aux_min ?? 0,
     });
   };
 
@@ -79,15 +78,7 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
         <Field label="Дата проведения замеров *" error={errors.date}>
           <Input type="date" value={f.date} onChange={set("date")} data-testid="study-date-input" />
         </Field>
-        <Field label="Продолжительность смены *" error={errors.shift}>
-          <div className="flex items-center gap-2">
-            <Input type="number" min="0" max="24" value={f.hours} onChange={set("hours")} className="w-24" data-testid="study-shift-hours-input" />
-            <span className="text-sm text-slate-500">ч</span>
-            <Input type="number" min="0" max="59" value={f.minutes} onChange={set("minutes")} className="w-24" data-testid="study-shift-minutes-input" />
-            <span className="text-sm text-slate-500">мин</span>
-          </div>
-        </Field>
-        <Field label="Единица измерения выработки *" error={errors.unit}>
+        <Field label="Единица измерения выработки *" error={errors.unit} className="sm:col-span-2">
           <Input value={f.unit} onChange={set("unit")} list="unit-presets" data-testid="study-unit-input" />
           <datalist id="unit-presets">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -102,6 +93,7 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
           <Textarea value={f.note} onChange={set("note")} rows={3} placeholder="Условия проведения, оборудование, особенности смены" data-testid="study-note-input" />
         </Field>
       </div>
+      <WorkTimeFields value={f} onChange={update} errors={errors} />
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
         <div>
           <div className="text-sm font-semibold text-slate-800">Критерии достоверности прогноза</div>

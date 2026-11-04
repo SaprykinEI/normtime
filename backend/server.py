@@ -102,15 +102,19 @@ class StudyIn(BaseModel):
     note: str = Field(default="", max_length=2000)
     min_measurements: int = Field(default=5, ge=1, le=1000)
     min_main_minutes: int = Field(default=30, ge=1, le=1440)
-    planned_pz_min: int = Field(default=0, ge=0, le=1440)
-    planned_rest_min: int = Field(default=0, ge=0, le=1440)
-    planned_aux_min: int = Field(default=0, ge=0, le=1440)
-    strip_text = field_validator("title", "employee_name", "position", "department", "unit", "note", mode="before")(strip)
+    net_minutes: int = Field(ge=1, le=1440)
+    other_time_comment: str = Field(default="", max_length=1000)
+    strip_text = field_validator("title", "employee_name", "position", "department", "unit", "note",
+                                 "other_time_comment", mode="before")(strip)
 
     @model_validator(mode="after")
-    def check_planned(self):
-        if self.planned_pz_min + self.planned_rest_min + self.planned_aux_min >= self.shift_minutes:
-            raise ValueError("Нормативные затраты не могут быть больше или равны продолжительности смены")
+    def check_worktime(self):
+        if self.net_minutes > self.shift_minutes:
+            raise ValueError("Чистое рабочее время не может превышать продолжительность смены")
+        if self.net_minutes < self.shift_minutes and not self.other_time_comment:
+            raise ValueError("Укажите, что входит в прочее время смены")
+        if self.net_minutes == self.shift_minutes:
+            self.other_time_comment = ""
         return self
 
 
@@ -147,11 +151,21 @@ async def user_categories(uid: str) -> list:
     return cats
 
 
+def with_worktime(s: dict) -> dict:
+    # Legacy studies (before net time existed): derive it from the old planned allowances, read-only.
+    if "net_minutes" not in s:
+        pz, rest, aux = (s.get(k, 0) for k in ("planned_pz_min", "planned_rest_min", "planned_aux_min"))
+        s["net_minutes"] = max(1, s["shift_minutes"] - pz - rest - aux)
+        s["other_time_comment"] = (f"Нормативные затраты: ПЗ-время {pz} мин, отдых {rest} мин, "
+                                   f"вспомогательная работа {aux} мин") if pz + rest + aux else ""
+    return s
+
+
 async def get_study(study_id: str, uid: str) -> dict:
     s = await db.studies.find_one({"id": study_id, "user_id": uid}, {"_id": 0})
     if not s:
         raise HTTPException(404, "Исследование не найдено")
-    return s
+    return with_worktime(s)
 
 
 async def get_measurements(study_id: str) -> list:
@@ -261,7 +275,7 @@ async def list_studies(q: str = "", date: str = "", department: str = "", status
     if status in ("in_progress", "completed"):
         flt["status"] = status
     studies = await db.studies.find(flt, {"_id": 0}).sort("created_at", -1).to_list(1000)
-    return await asyncio.gather(*(study_summary(s) for s in studies))
+    return await asyncio.gather(*(study_summary(with_worktime(s)) for s in studies))
 
 
 @api.post("/studies")

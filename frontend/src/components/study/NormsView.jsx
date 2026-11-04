@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Calculator, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Warnings from "@/components/study/Warnings";
+import WorkTimeFields, { workTimeFromStudy, validateWorkTime, workTimePayload } from "@/components/WorkTimeFields";
 import { KINDS, fmtHM, fmtHMS, fmtNum, fmtPct } from "@/lib/format";
 
 const Kpi = ({ label, value, sub, testid }) => (
@@ -24,13 +23,11 @@ const Variant1 = ({ r, onEdit }) => (
   <div className="bg-white border-2 border-blue-200 rounded-xl p-5 sm:p-6 space-y-4" data-testid="norm-variant-1-card">
     <div className="flex items-center gap-2 text-blue-700"><Calculator className="h-5 w-5" /><span className="caption !text-blue-700">Вариант 1</span></div>
     <h3 className="text-lg font-bold text-slate-900">По чистому времени основной работы</h3>
-    <p className="text-sm text-slate-600">Производительность основной работы умножается на доступное время основной работы в смене — продолжительность смены за вычетом нормативных затрат на вспомогательную работу, отдых и ПЗ-время, заданных нормировщиком.</p>
+    <p className="text-sm text-slate-600">Производительность основной работы умножается на чистое рабочее время, заданное нормировщиком. Полная продолжительность смены для умножения не используется.</p>
     <div className="rounded-lg bg-slate-50 p-4 divide-y divide-slate-200">
-      <Line k="Продолжительность смены" v={fmtHM(r.shift_sec)} />
-      <Line k="− Нормативное ПЗ-время" v={`${r.variant1.planned_pz_min} мин`} />
-      <Line k="− Нормативный отдых" v={`${r.variant1.planned_rest_min} мин`} />
-      <Line k="− Нормативная вспомогательная работа" v={`${r.variant1.planned_aux_min} мин`} />
-      <Line k="= Время основной работы в смене" v={fmtHM(r.variant1.main_sec)} strong />
+      <Line k="Продолжительность смены" v={fmtHM(r.worktime.shift_sec)} />
+      <Line k="− Прочее время смены" v={fmtHM(r.worktime.other_sec)} />
+      <Line k="= Чистое рабочее время (база расчёта)" v={fmtHM(r.variant1.main_sec)} strong />
       <Line k="× Производительность, в час" v={`${fmtNum(r.main.productivity)} ${r.unit}`} />
     </div>
     <div className="flex items-end justify-between gap-3">
@@ -38,7 +35,7 @@ const Variant1 = ({ r, onEdit }) => (
         <div className="caption">Норма выработки за смену</div>
         <div className="mono text-4xl font-bold text-blue-700" data-testid="norm-v1-value">{fmtNum(r.variant1.norm, 1)} <span className="text-lg text-slate-500">{r.unit}</span></div>
       </div>
-      <Button variant="outline" size="sm" onClick={onEdit} data-testid="edit-planned-button">Нормативы</Button>
+      <Button variant="outline" size="sm" onClick={onEdit} data-testid="edit-worktime-button">Изменить чистое время</Button>
     </div>
   </div>
 );
@@ -47,24 +44,24 @@ const Variant2 = ({ r }) => (
   <div className="bg-white border-2 border-emerald-200 rounded-xl p-5 sm:p-6 space-y-4" data-testid="norm-variant-2-card">
     <div className="flex items-center gap-2 text-emerald-700"><Layers className="h-5 w-5" /><span className="caption !text-emerald-700">Вариант 2</span></div>
     <h3 className="text-lg font-bold text-slate-900">По фактической структуре смены</h3>
-    <p className="text-sm text-slate-600">Доля каждого типа процесса в общем времени замеров переносится на всю смену. Выработка = производительность × прогнозируемое время основной работы.</p>
+    <p className="text-sm text-slate-600">Доля каждого типа процесса в общем времени замеров переносится на чистое рабочее время. Выработка = производительность × прогнозируемое время основной работы.</p>
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="v2-structure-table">
-        <thead><tr className="text-left"><th className="caption py-1.5">Тип</th><th className="caption py-1.5 text-right">В замерах</th><th className="caption py-1.5 text-right">Доля</th><th className="caption py-1.5 text-right">В смене</th></tr></thead>
+        <thead><tr className="text-left"><th className="caption py-1.5">Тип</th><th className="caption py-1.5 text-right">В замерах</th><th className="caption py-1.5 text-right">Доля</th><th className="caption py-1.5 text-right">В чистом времени</th></tr></thead>
         <tbody>
           {r.variant2.structure.filter((s) => s.observed_sec > 0 || s.kind !== "other").map((s) => (
             <tr key={s.kind} className="border-t border-slate-100">
               <td className="py-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2" style={{ background: KINDS[s.kind].color }} />{KINDS[s.kind].short}</td>
               <td className="py-1.5 mono text-right">{fmtHMS(s.observed_sec)}</td>
               <td className="py-1.5 mono text-right">{fmtPct(s.share)}</td>
-              <td className="py-1.5 mono text-right">{fmtHM(s.shift_sec)}</td>
+              <td className="py-1.5 mono text-right">{fmtHM(s.net_sec)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
     <div className="rounded-lg bg-slate-50 p-4 divide-y divide-slate-200">
-      <Line k="Смена × доля основной работы" v={`${fmtHM(r.shift_sec)} × ${fmtPct(r.variant2.main_share)}`} />
+      <Line k="Чистое время × доля основной работы" v={`${fmtHM(r.worktime.net_sec)} × ${fmtPct(r.variant2.main_share)}`} />
       <Line k="= Время основной работы в смене" v={fmtHM(r.variant2.main_sec)} strong />
       <Line k="× Производительность, в час" v={`${fmtNum(r.main.productivity)} ${r.unit}`} />
     </div>
@@ -84,9 +81,9 @@ const Comparison = ({ r }) => {
       <div className="caption !text-slate-400">Разница между вариантами</div>
       <div className="mono text-3xl font-bold mt-2">{diff >= 0 ? "+" : ""}{fmtNum(diff, 1)} {r.unit} <span className="text-base text-slate-400">({a > 0 ? fmtNum((diff / a) * 100, 1) : "—"}%)</span></div>
       <p className="text-sm text-slate-300 mt-2 max-w-3xl">
-        Вариант 1 отражает возможную выработку при нормативной структуре смены (основная работа — {fmtHM(r.variant1.main_sec)}).
-        Вариант 2 показывает выработку при сохранении наблюдаемой структуры (основная работа — {fmtHM(r.variant2.main_sec)}).
-        {diff > 0 ? " Фактические потери времени на неосновные процессы выше нормативных — это резерв роста выработки." : diff < 0 ? " Фактические затраты на неосновные процессы ниже заданных нормативов." : ""}
+        Вариант 1 считает, что всё чистое рабочее время ({fmtHM(r.variant1.main_sec)}) занято основной работой.
+        Вариант 2 сохраняет наблюдаемую структуру внутри чистого времени (основная работа — {fmtHM(r.variant2.main_sec)}).
+        {diff > 0 ? " В замерах зафиксированы вспомогательные процессы, отдых или ПЗ-время — их сокращение является резервом роста выработки." : ""}
       </p>
     </div>
   );
@@ -124,28 +121,19 @@ const OperationsTable = ({ r }) => (
 );
 
 const PlannedForm = ({ study, actions, busy, onDone }) => {
-  const [f, setF] = useState({});
-  useEffect(() => {
-    setF({ planned_pz_min: study.planned_pz_min, planned_rest_min: study.planned_rest_min, planned_aux_min: study.planned_aux_min });
-  }, [study]);
-  const fields = [["planned_pz_min", "ПЗ-время, мин"], ["planned_rest_min", "Отдых, мин"], ["planned_aux_min", "Вспомогательная работа, мин"]];
+  const [f, setF] = useState(() => workTimeFromStudy(study));
+  const [errors, setErrors] = useState({});
+  useEffect(() => { setF(workTimeFromStudy(study)); }, [study]);
   const save = async () => {
-    const vals = Object.fromEntries(fields.map(([k]) => [k, Math.max(0, Math.round(Number(f[k]) || 0))]));
-    if (await actions.saveStudy({ ...study, ...vals }, "Нормативы сохранены")) onDone();
+    const errs = validateWorkTime(f);
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    if (await actions.saveStudy({ ...study, ...workTimePayload(f) }, "Рабочее время сохранено, нормы пересчитаны")) onDone();
   };
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4" data-testid="planned-form">
-      <div>
-        <div className="font-semibold text-slate-900">Нормативные затраты времени в смене (для варианта 1)</div>
-        <p className="text-xs text-slate-500">Укажите нормативы по вашему предприятию. При нулевых значениях вариант 1 показывает выработку при работе всю смену.</p>
-      </div>
-      <div className="grid sm:grid-cols-3 gap-3">
-        {fields.map(([k, l]) => (
-          <div key={k} className="space-y-1.5"><Label>{l}</Label>
-            <Input type="number" min="0" value={f[k] ?? 0} onChange={(e) => setF((p) => ({ ...p, [k]: e.target.value }))} data-testid={`${k}-input`} /></div>
-        ))}
-      </div>
-      <Button onClick={save} disabled={busy} className="bg-slate-900 hover:bg-slate-800" data-testid="planned-save-button">Сохранить и пересчитать</Button>
+    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4" data-testid="worktime-form">
+      <WorkTimeFields value={f} errors={errors} onChange={(k, v) => { setF((p) => ({ ...p, [k]: v })); setErrors({}); }} />
+      <Button onClick={save} disabled={busy} className="bg-slate-900 hover:bg-slate-800" data-testid="worktime-save-button">Сохранить и пересчитать</Button>
     </div>
   );
 };

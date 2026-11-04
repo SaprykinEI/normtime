@@ -146,14 +146,25 @@ def build_pdf(study, ms, report, cats, tz_min):
         el += [Spacer(1, 3 * mm), P("Данных достаточно для прогноза по заданным критериям достоверности.", "p")]
 
     v1, v2 = r["variant1"], r["variant2"]
-    el.append(Paragraph("Расчёт нормы выработки за смену", S["h2"]))
+    wt = r["worktime"]
     prod = f"{num(r['main']['productivity'])} {u}/ч"
+    el.append(Paragraph("Рабочее время смены", S["h2"]))
+    data = [["Показатель", "Значение"],
+            ["Продолжительность смены", hm(wt["shift_sec"])],
+            ["Чистое рабочее время, принятое для расчёта нормы", f"{hm(wt['net_sec'])} ({pct(wt['net_share'])} смены)"],
+            ["Прочее время смены", hm(wt["other_sec"])],
+            ["Что входит в прочее время", P(E(wt["comment"]) or "—")],
+            ["Фактическая производительность в час", P(prod)],
+            ["Норма выработки за смену (производительность × чистое время)", P(f"<b>{num(v1['norm'], 1)} {u}</b>")]]
+    el.append(KeepTogether(_table(data, [W * 0.45, W * 0.55], zebra=False)))
+
+    el.append(Paragraph("Расчёт нормы выработки за смену", S["h2"]))
     left = [[P("<b>Вариант 1. По чистому времени основной работы</b>", "p")],
-            [P(f"Смена {hm(r['shift_sec'])} − ПЗ {v1['planned_pz_min']} мин − отдых {v1['planned_rest_min']} мин − вспомогательная {v1['planned_aux_min']} мин = {hm(v1['main_sec'])} основной работы")],
+            [P(f"Чистое рабочее время {hm(wt['net_sec'])} полностью принимается как время основной работы (смена {hm(wt['shift_sec'])} для умножения не используется)")],
             [P(f"Норма = {prod} × {hm(v1['main_sec'])}")],
             [P(f"{num(v1['norm'], 1)} {u}", "big")]]
     right = [[P("<b>Вариант 2. По фактической структуре смены</b>", "p")],
-             [P(f"Доля основной работы в замерах {pct(v2['main_share'])} × смена {hm(r['shift_sec'])} = {hm(v2['main_sec'])} основной работы")],
+             [P(f"Доля основной работы в замерах {pct(v2['main_share'])} × чистое время {hm(wt['net_sec'])} = {hm(v2['main_sec'])} основной работы")],
              [P(f"Норма = {prod} × {hm(v2['main_sec'])}")],
              [P(f"{num(v2['norm'], 1)} {u}", "big")]]
     box = lambda d, c: Table(d, colWidths=[W / 2 - 4 * mm], style=TableStyle([  # noqa: E731
@@ -170,11 +181,11 @@ def build_pdf(study, ms, report, cats, tz_min):
         basis += f" Разница вариантов (Вариант 1 − Вариант 2): {num(v1['norm'] - v2['norm'], 1)} {u}"
     el += [Spacer(1, 2 * mm), P(basis, "small")]
 
-    el.append(Paragraph("Структура рабочего времени", S["h2"]))
-    data = [["Тип процесса", "Время в замерах", "Доля", "Прогноз в смене"]]
+    el.append(Paragraph("Структура времени по замерам", S["h2"]))
+    data = [["Тип процесса", "Время в замерах", "Доля", "Прогноз в чистом времени"]]
     for s in v2["structure"]:
         if s["observed_sec"] or s["kind"] != "other":
-            data.append([KIND_LABELS[s["kind"]], hms(s["observed_sec"]), pct(s["share"]), hm(s["shift_sec"])])
+            data.append([KIND_LABELS[s["kind"]], hms(s["observed_sec"]), pct(s["share"]), hm(s["net_sec"])])
     el.append(KeepTogether(_table(data, [W * 0.4, W * 0.2, W * 0.15, W * 0.25])))
 
     el.append(Paragraph("Расчёт по операциям основной работы", S["h2"]))
@@ -238,20 +249,24 @@ def _d(sec):
 def build_xlsx(study, ms, report, cats, tz_min):
     r, u = report, report["unit"]
     v1, v2, m = r["variant1"], r["variant2"], r["main"]
+    wt = r["worktime"]
     wb = Workbook()
     summary = [
         ["Исследование", study["title"]], ["Сотрудник", study["employee_name"]],
         ["Должность", study.get("position") or ""], ["Подразделение", study.get("department") or ""],
         ["Дата замеров", fmt_date(study["date"])], ["Статус", STATUS.get(study["status"], "")],
-        ["Продолжительность смены", _d(r["shift_sec"])], ["Единица измерения", u],
-        ["Примечание", study.get("note") or ""], [],
+        ["Единица измерения", u], ["Примечание", study.get("note") or ""], [],
+        ["РАБОЧЕЕ ВРЕМЯ СМЕНЫ"],
+        ["Продолжительность смены", _d(wt["shift_sec"])],
+        ["Чистое рабочее время (база расчёта нормы)", _d(wt["net_sec"])],
+        ["Прочее время смены", _d(wt["other_sec"])],
+        ["Доля чистого рабочего времени", wt["net_share"]],
+        ["Что входит в прочее время", wt["comment"] or "—"], [],
         ["Количество завершённых замеров", r["finished_count"]], ["Общее время замеров", _d(r["total_sec"])],
         ["Время основной работы (с объёмом)", _d(m["seconds"])], ["Выполненный объём", m["volume"]],
-        [f"Производительность, {u}/ч", m["productivity"]], ["Время на единицу, с", m["sec_per_unit"]],
+        [f"Фактическая производительность, {u}/ч", m["productivity"]], ["Время на единицу, с", m["sec_per_unit"]],
         ["Коэффициент вариации, %", m["cv_percent"]], [],
         ["ВАРИАНТ 1. По чистому времени основной работы"],
-        ["Нормативное ПЗ-время, мин", v1["planned_pz_min"]], ["Нормативный отдых, мин", v1["planned_rest_min"]],
-        ["Нормативная вспомогательная работа, мин", v1["planned_aux_min"]],
         ["Время основной работы в смене", _d(v1["main_sec"])], [f"Норма выработки за смену, {u}", v1["norm"]], [],
         ["ВАРИАНТ 2. По фактической структуре смены"],
         ["Доля основной работы", v2["main_share"]], ["Время основной работы в смене", _d(v2["main_sec"])],
@@ -261,16 +276,17 @@ def build_xlsx(study, ms, report, cats, tz_min):
     summary += [[w["text"]] for w in r["warnings"]] or [["Данных достаточно"]]
     ws = _sheet(wb, "Сводка", ["Показатель", "Значение"], summary, [48, 60], first=True)
     dur_labels = {"Продолжительность смены", "Общее время замеров", "Время основной работы (с объёмом)",
+                  "Чистое рабочее время (база расчёта нормы)", "Прочее время смены",
                   "Время основной работы в смене"}
     for row in ws.iter_rows(min_row=2):
         label = row[0].value or ""
         if label in dur_labels:
             row[1].number_format = DUR
-        elif label == "Доля основной работы":
+        elif label in ("Доля основной работы", "Доля чистого рабочего времени"):
             row[1].number_format = "0.0%"
         elif isinstance(row[1].value, float):
             row[1].number_format = "#,##0.00"
-        if label.startswith("ВАРИАНТ") or label == "Замечания к достоверности":
+        if label.startswith("ВАРИАНТ") or label in ("Замечания к достоверности", "РАБОЧЕЕ ВРЕМЯ СМЕНЫ"):
             row[0].font = Font(bold=True)
         row[1].alignment = Alignment(horizontal="left", wrap_text=True)
         row[0].alignment = Alignment(wrap_text=True)
@@ -287,8 +303,8 @@ def build_xlsx(study, ms, report, cats, tz_min):
                             "Время на ед., с", "Норма В1", "Норма В2"], rows, [34, 16, 12, 12, 10, 18, 14, 12, 12],
            {3: DUR, 4: "#,##0.###", 6: "#,##0.00", 7: "#,##0.0", 8: "#,##0.0", 9: "#,##0.0"})
 
-    rows = [[KIND_LABELS[s["kind"]], _d(s["observed_sec"]), s["share"], _d(s["shift_sec"])] for s in v2["structure"]]
-    _sheet(wb, "Структура смены", ["Тип процесса", "Время в замерах", "Доля", "Прогноз в смене"], rows,
+    rows = [[KIND_LABELS[s["kind"]], _d(s["observed_sec"]), s["share"], _d(s["net_sec"])] for s in v2["structure"]]
+    _sheet(wb, "Структура смены", ["Тип процесса", "Время в замерах", "Доля", "Прогноз в чистом времени"], rows,
            [40, 16, 10, 16], {2: DUR, 3: "0.0%", 4: DUR})
 
     buf = BytesIO()

@@ -71,7 +71,7 @@ export default function StudyHeader({ study, report, active, offset, busy, actio
         <Stat label="Сотрудник" value={study.employee_name} testid="header-employee" />
         <Stat label="Должность / подразделение" value={[study.position, study.department].filter(Boolean).join(" · ") || "—"} testid="header-position" />
         <Stat label="Дата" value={fmtDate(study.date)} testid="header-date" />
-        <Stat label="Смена" value={fmtHM(study.shift_minutes * 60)} testid="header-shift" />
+        <Stat label="Смена / чистое время" value={`${fmtHM(study.shift_minutes * 60)} / ${fmtHM(study.net_minutes * 60)}`} testid="header-shift" />
         <Stat label="Время замеров" value={fmtHMS(report.total_sec + live)} testid="header-total-time" mono />
         <Stat label="Замеров" value={count} testid="header-count" mono />
       </div>

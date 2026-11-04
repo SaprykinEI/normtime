@@ -1,6 +1,6 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import Warnings from "@/components/study/Warnings";
-import { KINDS, fmtHMS, fmtNum, fmtPct } from "@/lib/format";
+import { KINDS, fmtHM, fmtHMS, fmtNum, fmtPct } from "@/lib/format";
 
 const Card = ({ title, children, testid, className = "" }) => (
   <div className={`bg-white border border-slate-200 rounded-xl shadow-sm p-5 ${className}`} data-testid={testid}>
@@ -18,6 +18,27 @@ const Kpi = ({ label, value, color, testid }) => (
     <div className="mono text-2xl font-bold text-slate-900 mt-2" data-testid={testid}>{value}</div>
   </div>
 );
+
+const WorkTimeCard = ({ wt }) => {
+  const netPct = wt.net_share * 100;
+  return (
+    <Card title="Структура рабочего времени" testid="worktime-card">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div><div className="caption">Продолжительность смены</div><div className="mono text-xl font-bold mt-1" data-testid="wt-shift">{fmtHM(wt.shift_sec)}</div></div>
+        <div><div className="caption">Чистое рабочее время</div><div className="mono text-xl font-bold mt-1 text-blue-700" data-testid="wt-net">{fmtHM(wt.net_sec)}</div></div>
+        <div><div className="caption">Прочее время</div><div className="mono text-xl font-bold mt-1 text-slate-500" data-testid="wt-other">{fmtHM(wt.other_sec)}</div></div>
+        <div><div className="caption">Доля чистого времени</div><div className="mono text-xl font-bold mt-1" data-testid="wt-net-share">{fmtPct(wt.net_share)}</div></div>
+      </div>
+      <div className="mt-5 h-9 w-full rounded-lg overflow-hidden flex text-xs font-semibold text-white" data-testid="wt-bar">
+        <div className="bg-blue-600 flex items-center px-3 whitespace-nowrap" style={{ width: `${netPct}%` }}>Чистое {fmtPct(wt.net_share)}</div>
+        {wt.other_sec > 0 && <div className="bg-slate-400 flex items-center px-3 whitespace-nowrap overflow-hidden" style={{ width: `${100 - netPct}%` }}>Прочее</div>}
+      </div>
+      <p className="text-sm text-slate-600 mt-4" data-testid="wt-comment">
+        <span className="font-semibold text-slate-800">Прочее время включает: </span>{wt.comment || "—"}
+      </p>
+    </Card>
+  );
+};
 
 const Empty = () => <div className="h-64 flex items-center justify-center text-sm text-slate-400">Недостаточно данных</div>;
 
@@ -44,6 +65,7 @@ export default function AnalyticsView({ report: r }) {
           <Kpi key={k} label={`Доля: ${KINDS[k].short}`} value={fmtPct(share(k))} color={KINDS[k].color} testid={`an-share-${k}`} />
         ))}
       </div>
+      <WorkTimeCard wt={r.worktime} />
       <div className="grid lg:grid-cols-2 gap-6">
         <Card title="Распределение рабочего времени" testid="analytics-pie-chart">
           {pie.length ? (
