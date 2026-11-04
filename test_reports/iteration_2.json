@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the PDF/Excel export feature (backend pytest plus UI on desktop and mobile) and ran a regression of the iteration-1 suite. 26/27 backend tests pass. PDF: Cyrillic renders correctly (Liberation font). The PDF contains the study info, warnings or the 'данных достаточно' line, V1/V2 norm boxes whose numbers equal report.variant1/2.norm (checked on a 6-measurement test study and on the 9-measurement study 3645fc56: 1 921,4 / 1 734,9), структура, операции (the table repeats its header across pages), all measurements, and the Согласование block. tz shift works (tz=180 → +3h). XLSX: sheets Сводка/Замеры/Операции/Структура смены; norms and productivity match the report exactly; durations use [h]:mm:ss; times are shifted by tz. Auth: 401 without a token, 404 for another user, 422 for /export/doc and for tz=9999, 404 for a study that does not exist. A study with zero measurements ('Нет данных'), one with an active measurement ('идёт'), and a completed study all export without errors. Regression: a switched measurement can now be edited (whole-second timestamps). UI: the export-pdf-button and export-xlsx-button download Хронометраж_Петров_Пётр_Петрович_2026-11-04.pdf/.xlsx, the toast 'Отчёт сформирован' appears, and the file times match the on-screen table (browser tz). Works on mobile 390px. ONE BUG: PDF export returns 500 when user text contains reportlab markup-like characters such as '<i>', '<br>' or 'a<b'.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/studies/{id}/export/pdf", "issue": "Returns 500 (reportlab paraparser ValueError) when an operation, comment, category name, title, note or employee name contains '<' followed by letters, e.g. 'a<b', '<i>', '<br>', 'диаметр<5мм'. User text goes into Paragraph() without XML escaping. Strings like '<b>…</b>' in the title are interpreted as markup (injection) instead of shown literally. XLSX is unaffected.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/studies/{id}/export/xlsx", "issue": "In 'Структура смены', the 'Прогноз в смене' column holds fractional seconds (e.g. 22211.8s). It shows fine through [h]:mm:ss, but consider rounding. Also, ASCII control characters in comments would raise openpyxl IllegalCharacterError (not tested in the UI; edge case)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_export.py", "/app/backend/tests/test_normasmena_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: In export.py, escape all user-provided strings before they go into Paragraph (xml.sax.saxutils.escape, or html.escape(quote=False)): the P() helper inputs for cat, op and comment, the operation names, study['title'] in the subtitle, study['note'] and warning texts. Keep the intentional <b> markup outside the escaped part. Retest with tests/test_export.py::TestEdgeCases::test_main_without_volume_and_special_chars."
+  ],
+  "critical_code_review_comments": [
+    "export.py: there is no escaping of user text in reportlab Paragraph markup. This causes the 500 above and allows markup injection.",
+    "server.py export_study: the Content-Disposition header has an ASCII fallback 'report.<fmt>' plus an RFC 5987 filename*. This is correct, and the frontend parses filename*.",
+    "StudyHeader: the buttons are disabled while exporting and the label changes to 'Формирование…'. This is good. The frontend error toast reads a generic message; with responseType blob the backend detail is not shown (acceptable)."
+  ],
+  "updated_files": ["/app/backend/tests/test_export.py"],
+  "success_rate": {"backend": "96% (26/27; the 1 failure is the real escaping bug)", "frontend": "100%"},
+  "test_credentials": "tester+clerk_test@example.com, tester2+clerk_test@example.com (isolation) — see /app/memory/test_credentials.md",
+  "seed_data_creation": "None left. All TEST_ studies created by the tests were deleted by id. Study 3645fc56 (provided by the main agent) was left in place.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_export.py tests/test_normasmena_api.py -q (xdist from pytest.ini; do not pass -p no:xdist). openpyxl reads [h]:mm:ss cells as timedelta. Use fitz (pymupdf) to read PDF text. For the UI, log in with a clerk ticket and use page.expect_download on export-pdf-button / export-xlsx-button. Note that editing files under /app/backend triggers a backend reload.",
+  "rca of the issue": "build_pdf wraps user strings with Paragraph(str(t)). reportlab parses that as mini-HTML, so an unclosed or unknown tag such as '<i>' or 'a<b' raises ValueError('Parse error...') → unhandled → 500. Reproduction: create a measurement with comment 'коммент & <i>' → GET /export/pdf → 500 (backend.err.log: paraparser). /tmp/pdf_escape.py shows that 'a<b', '<i>' and '<br>' fail while '<5', '&' and '>' pass. Mitigation: escape the text in P() and in the other Paragraph calls that use user data."
+}

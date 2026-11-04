@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape as E
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
@@ -104,7 +106,7 @@ def _table(data, widths, header=True, zebra=True):
 def build_pdf(study, ms, report, cats, tz_min):
     S = _styles()
     r = report
-    u = r["unit"]
+    u = E(r["unit"])
     buf = BytesIO()
     page = landscape(A4)
     gen = datetime.now(timezone(timedelta(minutes=tz_min))).strftime("%d.%m.%Y %H:%M")
@@ -122,7 +124,7 @@ def build_pdf(study, ms, report, cats, tz_min):
     W = page[0] - 30 * mm
     P = lambda t, s="cell": Paragraph(str(t), S[s])  # noqa: E731
     el = [Paragraph("Отчёт о хронометраже и расчёте нормы выработки", S["h1"]), Spacer(1, 2 * mm),
-          Paragraph(study["title"], S["p"]), Spacer(1, 4 * mm)]
+          Paragraph(E(study["title"]), S["p"]), Spacer(1, 4 * mm)]
 
     info = [["Сотрудник", study["employee_name"], "Дата замеров", fmt_date(study["date"])],
             ["Должность", study.get("position") or "—", "Продолжительность смены", hm(r["shift_sec"])],
@@ -134,12 +136,12 @@ def build_pdf(study, ms, report, cats, tz_min):
                            ("LINEBELOW", (0, 0), (-1, -1), 0.4, GREY), ("TOPPADDING", (0, 0), (-1, -1), 4)]))
     el.append(t)
     if study.get("note"):
-        el += [Spacer(1, 2 * mm), P(f"<b>Примечание:</b> {study['note']}", "p")]
+        el += [Spacer(1, 2 * mm), P(f"<b>Примечание:</b> {E(study['note'])}", "p")]
 
     if r["warnings"]:
         el.append(Paragraph("Замечания к достоверности", S["h2"]))
         for w in r["warnings"]:
-            el.append(P(("Внимание: " if w["level"] == "warning" else "• ") + w["text"], "p"))
+            el.append(P(("Внимание: " if w["level"] == "warning" else "• ") + E(w["text"]), "p"))
     else:
         el += [Spacer(1, 3 * mm), P("Данных достаточно для прогноза по заданным критериям достоверности.", "p")]
 
@@ -178,7 +180,7 @@ def build_pdf(study, ms, report, cats, tz_min):
     el.append(Paragraph("Расчёт по операциям основной работы", S["h2"]))
     data = [["Операция", "Замеры №", "Время", "Объём", "Произв./ч", "Время на ед., с", "Норма В1", "Норма В2"]]
     for o in r["operations"]:
-        data.append([P(o["operation"]), P(", ".join(map(str, o["numbers"]))), hms(o["seconds"]),
+        data.append([P(E(o["operation"])), P(", ".join(map(str, o["numbers"]))), hms(o["seconds"]),
                      f"{num(o['volume'], 3)} {o['unit']}", num(o["productivity"]), num(o["sec_per_unit"], 1),
                      num(o["norm_v1"], 1), num(o["norm_v2"], 1)])
     if not r["operations"]:
@@ -188,9 +190,9 @@ def build_pdf(study, ms, report, cats, tz_min):
     el.append(Paragraph("Замеры", S["h2"]))
     data = [["№", "Тип процесса", "Операция", "Начало", "Окончание", "Длит.", "Объём", "Ед.", "Произв./ч", "Комментарий"]]
     for x in rows_data(study, ms, cats, tz_min):
-        data.append([x["n"], P(x["cat"]), P(x["op"] or "—"), x["start"].strftime("%H:%M:%S"),
+        data.append([x["n"], P(E(x["cat"])), P(E(x["op"]) or "—"), x["start"].strftime("%H:%M:%S"),
                      x["end"].strftime("%H:%M:%S") if x["end"] else "идёт", hms(x["dur"]),
-                     num(x["vol"], 3), x["unit"], num(x["prod"]), P(x["comment"] or "—")])
+                     num(x["vol"], 3), x["unit"], num(x["prod"]), P(E(x["comment"]) or "—")])
     el.append(_table(data, [W * f for f in (0.04, 0.2, 0.17, 0.075, 0.075, 0.075, 0.075, 0.06, 0.08, 0.15)]))
 
     sign = [["Нормировщик", "_______________ / _______________", "Дата ___________"],
@@ -217,7 +219,7 @@ def _sheet(wb, title, headers, rows, widths, formats=None, first=False):
     for c in ws[1]:
         c.fill, c.font, c.alignment = HEAD_FILL, HEAD_FONT, Alignment(wrap_text=True, vertical="center")
     for row in rows:
-        ws.append(row)
+        ws.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in row])
     for i, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     for row in ws.iter_rows(min_row=2):
@@ -230,7 +232,7 @@ def _sheet(wb, title, headers, rows, widths, formats=None, first=False):
 
 
 def _d(sec):
-    return None if sec is None else sec / 86400
+    return None if sec is None else round(sec) / 86400
 
 
 def build_xlsx(study, ms, report, cats, tz_min):
