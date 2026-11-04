@@ -54,7 +54,7 @@ def mk_study(s1, created, **kw):
     p = {"title": "TEST_Export", "employee_name": "Петров Пётр Петрович", "position": "Упаковщик",
          "department": "TEST_Цех", "date": "2026-01-20", "shift_minutes": 480, "unit": "шт",
          "note": "Примечание тест", "min_measurements": 3, "min_main_minutes": 1,
-         "planned_pz_min": 20, "planned_rest_min": 30, "planned_aux_min": 10}
+         "net_minutes": 420, "other_time_comment": "TEST_наряды, переезд"}
     p.update(kw)
     r = s1.post(f"{API}/studies", json=p)
     assert r.status_code == 200, r.text
@@ -130,7 +130,7 @@ class TestPdf:
         text = "\n".join(p.get_text() for p in doc)
         rep = d["report"]
         for s in ["Отчёт о хронометраже", "Петров Пётр Петрович", "20.01.2026", "Вариант 1", "Вариант 2",
-                  "Структура рабочего времени", "Расчёт по операциям", "Замеры", "Согласование",
+                  "Рабочее время смены", "Структура времени по замерам", "Расчёт по операциям", "Замеры", "Согласование",
                   "Упаковка коробок", "Маркировка", "Уборка", "Примечание тест", "Нормировщик"]:
             assert s in text, f"missing {s}"
         def fmt(x):
@@ -167,7 +167,7 @@ class TestXlsx:
         v = sv["Продолжительность смены"].value
         v = v.total_seconds() if isinstance(v, timedelta) else v * 86400
         assert abs(v - 480 * 60) < 1
-        assert abs(sv[f"Производительность, шт/ч"].value - rep["main"]["productivity"]) < 1e-6
+        assert abs(sv[f"Фактическая производительность, шт/ч"].value - rep["main"]["productivity"]) < 1e-6
         ws = wb["Замеры"]
         rows = list(ws.iter_rows(min_row=2))
         assert len(rows) == 6

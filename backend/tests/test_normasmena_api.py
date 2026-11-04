@@ -55,7 +55,7 @@ def study_payload(**kw):
     p = {"title": "TEST_Study", "employee_name": "Иванов И.И.", "position": "Упаковщик",
          "department": "TEST_Цех1", "date": "2026-01-15", "shift_minutes": 480, "unit": "шт",
          "note": "", "min_measurements": 3, "min_main_minutes": 1,
-         "planned_pz_min": 20, "planned_rest_min": 30, "planned_aux_min": 10}
+         "net_minutes": 420, "other_time_comment": "TEST_наряды, переезд"}
     p.update(kw)
     return p
 
@@ -104,7 +104,7 @@ class TestStudyValidation:
 
     def test_invalid_shift(self, s1):
         assert s1.post(f"{API}/studies", json=study_payload(shift_minutes=0)).status_code == 422
-        assert s1.post(f"{API}/studies", json=study_payload(shift_minutes=60, planned_pz_min=60)).status_code == 422
+        assert s1.post(f"{API}/studies", json=study_payload(shift_minutes=60, net_minutes=61)).status_code == 422
 
 
 class TestMeasurements:
@@ -176,15 +176,15 @@ class TestNorms:
         rep = d["report"]
         # productivity = 45 / 1.5h = 30/h
         assert abs(rep["main"]["productivity"] - 30) < 0.01
-        # v1 = 30 * (480-60)/60 = 210
+        # v1 = 30 * net 7h = 210
         assert abs(rep["variant1"]["norm"] - 210) < 0.1
-        # v2 = 30 * 8h * (90/180) = 120
+        # v2 = 30 * net 7h * (90/180) = 105
         assert abs(rep["variant2"]["main_share"] - 0.5) < 0.001
-        assert abs(rep["variant2"]["norm"] - 120) < 0.1
+        assert abs(rep["variant2"]["norm"] - 105) < 0.1
         codes = [w["code"] for w in rep["warnings"]]
         assert "few_measurements" in codes and rep["reliable"] is False
         # Change planned → variant1 changes
-        r = s1.put(f"{API}/studies/{sid}", json=study_payload(planned_pz_min=0, planned_rest_min=0, planned_aux_min=0, min_measurements=5))
+        r = s1.put(f"{API}/studies/{sid}", json=study_payload(net_minutes=480, other_time_comment="", min_measurements=5))
         assert r.status_code == 200
         assert abs(r.json()["report"]["variant1"]["norm"] - 240) < 0.1
 

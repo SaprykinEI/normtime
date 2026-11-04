@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import AnalyticsView from "@/components/study/AnalyticsView";
 import { useApi, errMsg } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtHM } from "@/lib/format";
 
 export default function AnalyticsPage() {
   const api = useApi();
@@ -49,7 +49,7 @@ export default function AnalyticsPage() {
       {data && (
         <>
           <div className="text-sm text-slate-500">
-            {data.study.position || "—"} · {data.study.department || "—"} · смена {Math.floor(data.study.shift_minutes / 60)} ч {data.study.shift_minutes % 60} мин ·{" "}
+            {data.study.position || "—"} · {data.study.department || "—"} · смена {fmtHM(data.study.shift_minutes * 60)} / чистое {fmtHM(data.study.net_minutes * 60)} ·{" "}
             <Link to={`/studies/${data.study.id}?tab=norms`} className="text-blue-600 hover:underline" data-testid="analytics-open-study">открыть исследование</Link>
           </div>
           <AnalyticsView report={data.report} />

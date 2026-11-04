@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the net working time (чистое рабочее время) feature end to end: backend pytest plus Playwright UI on desktop and mobile. Backend: 38/38 pass. That is 11 new tests in test_worktime.py plus the iteration 1–2 suites; I updated their payloads to the new schema (net_minutes + other_time_comment instead of planned_*), and the v2 expectation is now based on net time. Validation works: 422 for net>shift, for other>0 with an empty or whitespace comment, for missing net_minutes, and for net=0, on both POST and PUT. When net==shift, no comment is needed and any comment sent is cleared. The example 7h shift / 6h net with 200 units in a 2h main measurement gives productivity 100, V1 600, V2 600. A PUT with net 5h gives V1 500, the measurements stay unchanged, and the change persists on GET. V2 uses net × main share (300 at a 50% share). The report.worktime object is correct. Copy keeps the worktime fields. The list returns net_minutes. PDF/XLSX contain the 'Рабочее время смены' section (shift, net with %, other, escaped comment, productivity, norm). UI: the worktime block recalculates live ('отрицательное' when net>shift; 1 ч 00 мин for 7h/6h). The comment field shows only when other>0. net-error and other-comment-error block submit. Header shows '7 ч 00 мин / 6 ч 00 мин'. Timer start, stop with the volume dialog, and the edit dialog (set to exactly 2h, volume 200) led to kpi-productivity 100, norm-v1 600, norm-v2 600. edit-worktime-button is prefilled; it shows the inline net error and, after saving 5h, the norm is 500. The header edit-study-button dialog is prefilled with net and comment; saving 4h30 gave norm 450 and updated the header. The worktime-card on the Analytics tab and on the /analytics page shows correct values (7h / 4h30 / 2h30 / 64,3%, bar 'Чистое 64,3% | Прочее', comment). PDF and XLSX download from the UI with correct values. Regression: timer switch (3 rows), history copy (the copy keeps net 270 and the comment) and delete all work. The mobile 390px form renders well.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/analytics page subtitle", "issues": ["The subtitle shows only 'смена 7 ч 0 мин', without the net time. Its format ('0 мин') also differs from the rest of the app ('00 мин', fmtHM). Consider 'смена 7 ч 00 мин / чистое 4 ч 30 мин' (AnalyticsPage.jsx line 52)."]},
+      {"screen": "Study header", "issues": ["Success toasts at the top right ('Данные исследования сохранены', 'Замер сохранён') briefly cover the 'Изменить' and 'Завершить исследование' buttons. This is cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_worktime.py", "/app/backend/tests/test_normasmena_api.py", "/app/backend/tests/test_export.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "LOW: On the /analytics page subtitle, show net time next to the shift and use fmtHM for consistent formatting.",
+    "OPTIONAL: Legacy studies (no net_minutes) were checked only by code review of with_worktime. If the planned allowance sum is ≥ the shift, net is clamped to 1 min, which gives a near-zero norm. Consider showing a hint asking the user to set net time for such studies."
+  ],
+  "critical_code_review_comments": [
+    "server.py StudyIn.check_worktime: correct. Strip runs before the check, so a whitespace-only comment is rejected. The comment is cleared when net==shift.",
+    "with_worktime is applied in get_study, list_studies and copy. copy_study therefore writes the derived net_minutes and comment for legacy studies into the copy. This is acceptable, but it is a silent conversion.",
+    "WorkTimeFields toMin: an empty input is read as 0 (Number('') === 0). An empty shift-minutes field is valid, which is fine, and an empty net-hours field with 0 minutes gives the error 'не менее 1 минуты'. This is OK.",
+    "NormsView PlannedForm saves {...study, ...workTimePayload}. It sends the full study, including extra fields (id, status, and so on), which Pydantic ignores. This works, but it would be cleaner to send only the StudyIn fields."
+  ],
+  "updated_files": ["/app/backend/tests/test_worktime.py (new)", "/app/backend/tests/test_normasmena_api.py (payload changed to net_minutes; V2 expectation 120→105 because the base is now net time)", "/app/backend/tests/test_export.py (payload, renamed PDF section/XLSX label assertions)"],
+  "success_rate": {"backend": "100% (38/38)", "frontend": "100% of the requested flows"},
+  "test_credentials": "tester+clerk_test@example.com (UI via clerk ticket, API via token), tester2+clerk_test@example.com for isolation. See /app/memory/test_credentials.md.",
+  "seed_data_creation": "None left. The UI study TEST_UI_Worktime (966c9acc) and its copy were deleted by id. Pytest fixtures delete their TEST_ studies by id. No TEST_ studies remain for the tester user.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/ -q (uses xdist from pytest.ini). The study schema now requires net_minutes; other_time_comment is required when net<shift. The system clock in the env is 2026-11-04. Category picker test ids: category-option-main-0 and category-option-rest-2. Stopping the timer opens volume-dialog (use volume-skip-button). After history-copy, the app stays on /studies. Legacy-study derivation was not tested directly, because that needs a raw DB insert and backend/.env must not be read."
+}
