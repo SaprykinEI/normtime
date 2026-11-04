@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { todayStr } from "@/lib/format";
 import WorkTimeFields, { workTimeFromStudy, validateWorkTime, workTimePayload } from "@/components/WorkTimeFields";
 
-const UNITS = ["шт.", "кг", "м", "м²", "упак.", "л", "т", "комплект", "операция"];
+const UNITS = ["Га", "Км", "Гол", "М3", "Рул", "Тн", "Ц", "Кг", "М", "М2", "Сот", "Шт"];
 
 const Field = ({ label, error, children, className = "" }) => (
   <div className={`space-y-1.5 ${className}`}>
@@ -21,7 +21,7 @@ export function initialForm(s) {
     title: s?.title || "", employee_name: s?.employee_name || "", position: s?.position || "",
     department: s?.department || "", date: s?.date || todayStr(),
     ...workTimeFromStudy(s),
-    unit: s?.unit || "шт.", note: s?.note || "",
+    unit: s?.unit || "Шт", note: s?.note || "",
     min_measurements: String(s?.min_measurements ?? 5), min_main_minutes: String(s?.min_main_minutes ?? 30),
   };
 }
@@ -82,7 +82,7 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
           <Input value={f.unit} onChange={set("unit")} list="unit-presets" data-testid="study-unit-input" />
           <datalist id="unit-presets">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
           <div className="flex flex-wrap gap-1.5 pt-1">
-            {UNITS.slice(0, 6).map((u) => (
+            {UNITS.map((u) => (
               <button type="button" key={u} onClick={() => setF((p) => ({ ...p, unit: u }))}
                 className={`text-xs px-2 py-1 rounded-md border transition-colors ${f.unit === u ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 hover:border-slate-400"}`}
                 data-testid={`unit-preset-${u}`}>{u}</button>
