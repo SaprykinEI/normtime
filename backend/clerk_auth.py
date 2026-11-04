@@ -40,8 +40,16 @@ def _secret_key() -> str:
 
 
 def _is_production() -> bool:
-    # Only production instances are served through the /api/__clerk proxy.
+    # CLERK_USE_PROXY=true/false overrides; unset keeps the default (proxy only for pk_live_ keys).
+    flag = os.environ.get("CLERK_USE_PROXY", "").strip().lower()
+    if flag in ("true", "false"):
+        return flag == "true"
     return _publishable_key().startswith("pk_live_")
+
+
+def _public_proxy_url() -> str:
+    # Absolute public relay URL (CLERK_PROXY_URL) when the frontend lives on another domain.
+    return os.environ.get("CLERK_PROXY_URL", "").strip().rstrip("/")
 
 
 def _client_ip(request: Request) -> str:
@@ -58,7 +66,7 @@ def clerk_config():
     return {
         "enabled": bool(key and _secret_key()),
         "publishable_key": key,
-        "proxy_url": PROXY_PATH if _is_production() else "",
+        "proxy_url": (_public_proxy_url() or PROXY_PATH) if _is_production() else "",
     }
 
 
@@ -69,7 +77,7 @@ async def clerk_proxy(path: str, request: Request):
         raise HTTPException(status_code=404)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
     headers = {k: v for k, v in request.headers.items() if k.lower() not in _HOP_HEADERS}
-    headers["Clerk-Proxy-Url"] = f"https://{host.split(',')[0].strip()}{PROXY_PATH}"
+    headers["Clerk-Proxy-Url"] = _public_proxy_url() or f"https://{host.split(',')[0].strip()}{PROXY_PATH}"
     headers["Clerk-Secret-Key"] = _secret_key()
     headers["X-Forwarded-For"] = _client_ip(request)
     headers["Accept-Encoding"] = "gzip"  # requests cannot decode brotli
@@ -113,9 +121,14 @@ def verify_session_token(token: str) -> dict:
     """Return the verified claims of a Clerk session token, or raise 401."""
     try:
         key = _jwks_client(_secret_key()).get_signing_key_from_jwt(token).key
-        return jwt.decode(token, key=key, algorithms=["RS256"], leeway=5)
+        claims = jwt.decode(token, key=key, algorithms=["RS256"], leeway=5)
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
+    # Optional: CLERK_AUTHORIZED_PARTIES=https://app.example.com,... restricts the token's origin (azp).
+    parties = [p.strip().rstrip("/") for p in os.environ.get("CLERK_AUTHORIZED_PARTIES", "").split(",") if p.strip()]
+    if parties and claims.get("azp") and claims["azp"].rstrip("/") not in parties:
+        raise HTTPException(status_code=401, detail="Invalid session origin")
+    return claims
 
 
 def require_user(request: Request) -> dict:

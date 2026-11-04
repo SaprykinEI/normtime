@@ -3,7 +3,7 @@ import os
 import re
 import logging
 import uuid
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone, date as date_type
 from pathlib import Path
 from typing import Optional, Literal
@@ -61,7 +61,17 @@ async def ensure_indexes() -> None:
             except Exception as exc:
                 logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+    yield
+    app.state.index_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await app.state.index_task
+    client.close()
+
+
+app = FastAPI(lifespan=lifespan)
 api = APIRouter(prefix="/api")
 
 Kind = Literal["main", "auxiliary", "rest", "pz", "other"]
@@ -201,6 +211,8 @@ async def start_measurement(s: dict, body: StartIn, uid: str, at: str) -> None:
     doc = {"id": str(uuid.uuid4()), "study_id": s["id"], "user_id": uid, "category_id": body.category_id,
            "operation": body.operation, "unit": body.unit or s["unit"], "volume": None,
            "comment": body.comment, "start_at": at, "end_at": None, "active": True, "created_at": now_iso()}
+    if await db.measurements.find_one({"study_id": s["id"], "active": True}, {"_id": 1}):
+        raise HTTPException(409, "В исследовании уже идёт замер. Завершите его перед началом нового.")
     try:
         await db.measurements.insert_one(doc)
     except DuplicateKeyError:
@@ -452,25 +464,14 @@ async def delete_measurement(mid: str, user=Depends(require_user)):
 app.include_router(api)
 app.include_router(clerk_router)
 
+CORS_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_credentials=CORS_ORIGINS != ["*"],
+    allow_origins=CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-
-
-@app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())
-
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    app.state.index_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
-    client.close()
