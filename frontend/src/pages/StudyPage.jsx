@@ -63,6 +63,21 @@ export default function StudyPage() {
     saveStudy: (body, msg = "Данные исследования сохранены") => run(() => api.put(`/studies/${id}`, body), msg),
     complete: () => run(() => api.post(`/studies/${id}/complete`), "Исследование завершено, данные сохранены"),
     reopen: () => run(() => api.post(`/studies/${id}/reopen`), "Исследование продолжено"),
+    exportFile: async (fmt) => {
+      try {
+        const r = await api.get(`/studies/${id}/export/${fmt}`, { params: { tz: -new Date().getTimezoneOffset() }, responseType: "blob" });
+        const cd = r.headers["content-disposition"] || "";
+        const m = cd.match(/filename\*=UTF-8''([^;]+)/);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(r.data);
+        a.download = m ? decodeURIComponent(m[1]) : `report.${fmt}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast.success("Отчёт сформирован");
+      } catch (e) {
+        toast.error("Не удалось сформировать отчёт");
+      }
+    },
   };
 
   if (notFound) return <div className="text-slate-600" data-testid="study-not-found">Исследование не найдено.</div>;

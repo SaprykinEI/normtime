@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Optional, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, APIRouter, Depends, HTTPException, Query
+from urllib.parse import quote
+from fastapi import FastAPI, APIRouter, Depends, HTTPException, Query, Response
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -22,9 +23,11 @@ load_dotenv(ROOT_DIR / '.env')
 try:
     from backend.clerk_auth import clerk_router, require_user
     from backend.calc import compute_report, duration_sec
+    from backend.export import build_pdf, build_xlsx
 except ModuleNotFoundError:
     from clerk_auth import clerk_router, require_user
     from calc import compute_report, duration_sec
+    from export import build_pdf, build_xlsx
 
 client = AsyncIOMotorClient(os.environ['MONGO_URL'])
 db = client[os.environ['DB_NAME']]
@@ -319,6 +322,24 @@ async def reopen_study(sid: str, user=Depends(require_user)):
     await db.studies.update_one({"id": sid}, {"$set": {"status": "in_progress", "completed_at": None,
                                                        "updated_at": now_iso()}})
     return await full_study(sid, user["user_id"])
+
+
+EXPORTS = {
+    "pdf": (build_pdf, "application/pdf"),
+    "xlsx": (build_xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+}
+
+
+@api.get("/studies/{sid}/export/{fmt}")
+async def export_study(sid: str, fmt: Literal["pdf", "xlsx"], tz: int = Query(0, ge=-840, le=840),
+                       user=Depends(require_user)):
+    d = await full_study(sid, user["user_id"])
+    cats = await user_categories(user["user_id"])
+    build, mime = EXPORTS[fmt]
+    content = await asyncio.to_thread(build, d["study"], d["measurements"], d["report"], cats, tz)
+    name = f"Хронометраж_{d['study']['employee_name']}_{d['study']['date']}.{fmt}".replace(" ", "_")
+    return Response(content, media_type=mime, headers={
+        "Content-Disposition": f"attachment; filename=\"report.{fmt}\"; filename*=UTF-8''{quote(name)}"})
 
 
 # ---------- Measurements ----------

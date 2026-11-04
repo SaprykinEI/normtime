@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, Pencil, Flag, RotateCcw } from "lucide-react";
+import { ChevronLeft, Pencil, Flag, RotateCcw, FileText, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -31,6 +31,12 @@ export default function StudyHeader({ study, report, active, offset, busy, actio
   const now = useNow(offset, !!active);
   const [edit, setEdit] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const doExport = async (fmt) => {
+    setExporting(fmt);
+    await actions.exportFile(fmt);
+    setExporting("");
+  };
   const live = active ? (now - Date.parse(active.start_at)) / 1000 : 0;
   const count = report.finished_count + (active ? 1 : 0);
 
@@ -47,6 +53,12 @@ export default function StudyHeader({ study, report, active, offset, busy, actio
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => doExport("pdf")} disabled={!!exporting} data-testid="export-pdf-button">
+            <FileText className="h-4 w-4 mr-1.5 text-red-600" />{exporting === "pdf" ? "Формирование…" : "PDF"}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => doExport("xlsx")} disabled={!!exporting} data-testid="export-xlsx-button">
+            <FileSpreadsheet className="h-4 w-4 mr-1.5 text-emerald-600" />{exporting === "xlsx" ? "Формирование…" : "Excel"}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setEdit(true)} data-testid="edit-study-button"><Pencil className="h-4 w-4 mr-1.5" />Изменить</Button>
           {study.status === "completed" ? (
             <Button size="sm" onClick={actions.reopen} disabled={busy} className="bg-blue-600 hover:bg-blue-700" data-testid="reopen-study-button"><RotateCcw className="h-4 w-4 mr-1.5" />Продолжить исследование</Button>
