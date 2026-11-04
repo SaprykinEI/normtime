@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the independent-hosting prep. Dependencies: backend/requirements.txt has only public PyPI pins (no emergentintegrations or litellm). `pip install -r` succeeded in a clean python3.11 venv. Copying server/calc/export/clerk_auth/fonts to a dir without .env, I started uvicorn with only MONGO_URL/DB_NAME set (env -i). Import works and the lifespan created measurements.one_active_per_study and categories.one_default_per_kind in a throwaway DB, which I then dropped. Without Clerk keys, /api/clerk/config returns enabled:false and protected routes return 503. Regression: 38/38 existing tests pass. The new tests/test_hosting.py passes 11/11: CORS preflight allows any origin; export responses expose Content-Disposition; clerk/config returns enabled:true, pk_test_ and proxy_url ''; unauthenticated /api/studies returns 401; 6 concurrent starts give exactly one 200 and five 409s, with one active measurement; monkeypatch unit tests of _is_production, clerk_config and azp. Both indexes exist in test_database. transfer_data.py: --list-users is read-only, --dry-run creates no DB, and a real run to TEST_transfer copied 20/5/9 docs with --map-user applied to all 3 collections. Re-running is idempotent, the source is unchanged, and the throwaway DB was dropped. UI (desktop): ticket sign-in, history, start/switch/stop with the volume dialog, reload keeps the session, XLSX/PDF download with the Cyrillic filename, norms tab, analytics worktime card (6 ч 00 мин), no console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "scripts/transfer_data.py", "issue": "Reproduced: crashes with BulkWriteError (E11000 one_default_per_kind) if the target user already has default categories. That happens when the user signs in on the new deployment before running the transfer: user_categories auto-creates the defaults and the new app's lifespan creates the unique index. Categories are processed first, so the exception aborts the run and studies/measurements are never copied (target ended with 0 studies, 0 measurements)."},
+      {"endpoint": "scripts/transfer_data.py", "issue": "A malformed --map-user value (no '=') raises a raw ValueError traceback instead of a p.error message."},
+      {"endpoint": "clerk_auth.verify_session_token", "issue": "When CLERK_AUTHORIZED_PARTIES is set, a token with no azp claim is still accepted. This is permissive, but it matches Clerk's SDK behaviour, so it is only a note."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "missing_deliverables": [
+    "/app/DEPLOY_VERCEL.md does not exist. It is listed in files_of_reference; no deploy guide was found anywhere on disk.",
+    "/app/frontend/vercel.json does not exist. Without SPA rewrites ({\"rewrites\":[{\"source\":\"/(.*)\",\"destination\":\"/index.html\"}]}), a hard refresh or direct link to /studies/<id>, /analytics or /sign-in returns 404 on Vercel. The build command is also unset (craco build, output 'build').",
+    "Only /app/backend/.vercelignore exists. That is fine: Vercel zero-config FastAPI detects server.py with a top-level `app` when the project root is backend/."
+  ],
+  "test_report_links": ["/app/backend/tests/test_hosting.py", "/app/backend/tests/test_normasmena_api.py", "/app/backend/tests/test_worktime.py", "/app/backend/tests/test_export.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Create /app/frontend/vercel.json with SPA rewrites to /index.html (plus buildCommand/outputDirectory if needed), and write /app/DEPLOY_VERCEL.md. Both are claimed but missing.",
+    "MEDIUM: transfer_data.py: for is_default categories, look up the target's existing default by (mapped user_id, kind), reuse its id, and rewrite measurements.category_id via an old→new map. Alternatively, catch BulkWriteError per collection and continue, and document 'run the transfer before the first sign-in on the new deployment'.",
+    "LOW: Validate the --map-user format with p.error."
+  ],
+  "critical_code_review_comments": [
+    "server.py lifespan: index creation runs as a background task that is cancelled on shutdown. On serverless (Vercel), cold starts may freeze or cancel it before it finishes, but it is idempotent and retried on every cold start. Acceptable.",
+    "start_measurement: there is a pre-check plus a DuplicateKeyError fallback on the partial unique index. The concurrency test confirmed exactly one active measurement.",
+    "CORS: allow_credentials is disabled when the origin is '*', which is correct (Bearer token, no cookies), and expose_headers includes Content-Disposition. If CORS_ORIGINS is set to explicit origins, credentials are enabled. That is fine.",
+    "requirements.txt uses exact pins and installs cleanly. .python-version is 3.12. I verified the install on 3.11 only, but all the pinned packages ship 3.12 wheels."
+  ],
+  "updated_files": ["/app/backend/tests/test_hosting.py (new)"],
+  "success_rate": {"backend": "100% (49/49 pytest) — transfer script works except the default-category conflict edge case", "frontend": "100% of the flows tested"},
+  "test_credentials": "tester+clerk_test@example.com (UI via clerk ticket, API via token). See /app/memory/test_credentials.md.",
+  "seed_data_creation": "None left. TEST_UI_Hosting (baac7775) was deleted by id, the test_hosting fixture deletes its study, and the TEST_import and TEST_transfer throwaway DBs were dropped. Only admin, config, local and test_database remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/ -q. Clean-venv check: python3 -m venv /tmp/v && /tmp/v/bin/pip install -r backend/requirements.txt, then run uvicorn from a copy of the backend without .env using env -i MONGO_URL=... DB_NAME=TEST_x. Stopping or switching away from a 'main' measurement opens volume-dialog (use volume-skip-button). The system date is 2026-11-04."
+}

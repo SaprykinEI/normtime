@@ -29,6 +29,12 @@ User choices: вход по email и паролю; паузы нет — каж�
 - Все нормы считаются от чистого рабочего времени (В1 = произв. × чистое; В2 = произв. × чистое × доля основной работы); убраны прежние «нормативы ПЗ/отдых/вспом.» — для старых исследований чистое время выводится как смена − нормативы при чтении (БД не меняется)
 - Карточка «Структура рабочего времени» с горизонтальной диаграммой в аналитике; раздел в PDF/Excel
 
+## Implemented (2026-11-04, iteration 4) — независимый хостинг
+- requirements.txt очищен до публичных PyPI-пакетов (убраны emergentintegrations и litellm — в коде не использовались)
+- FastAPI lifespan вместо on_event, явная проверка активного замера, CORS из CORS_ORIGINS + expose Content-Disposition
+- clerk_auth: опциональные CLERK_USE_PROXY, CLERK_PROXY_URL, CLERK_AUTHORIZED_PARTIES (без них поведение прежнее)
+- backend/.vercelignore, backend/.python-version (3.12), frontend/vercel.json (SPA rewrites), DEPLOY_VERCEL.md, scripts/transfer_data.py (перенос данных с переназначением ID пользователей Clerk)
+
 ## Backlog
 - P1: Сводная норма по нескольким исследованиям одной операции
 - P2: Локализованный выбор даты вместо системного поля браузера

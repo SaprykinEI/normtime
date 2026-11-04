@@ -37,12 +37,24 @@ def main():
     if not a.target_url or not a.target_db:
         p.error("--target-url и --target-db обязательны")
 
+    if any("=" not in m for m in a.map_user):
+        p.error("--map-user должен иметь вид СТАРЫЙ_ID=НОВЫЙ_ID")
     mapping = dict(m.split("=", 1) for m in a.map_user)
     dst = MongoClient(a.target_url)[a.target_db]
+    # Default categories already auto-created in the target are reused instead of duplicated.
+    existing = {(c["user_id"], c["kind"]): c["id"] for c in dst.categories.find({"is_default": True}, {"_id": 0})}
+    cat_remap = {}
     for name in COLLECTIONS:
         ops = []
         for doc in src[name].find({}, {"_id": 0}):
             doc["user_id"] = mapping.get(doc.get("user_id"), doc.get("user_id"))
+            if name == "categories" and doc.get("is_default"):
+                target_id = existing.get((doc["user_id"], doc["kind"]))
+                if target_id and target_id != doc["id"]:
+                    cat_remap[doc["id"]] = target_id
+                    continue
+            if name == "measurements":
+                doc["category_id"] = cat_remap.get(doc["category_id"], doc["category_id"])
             ops.append(ReplaceOne({"id": doc["id"]}, doc, upsert=True))
         print(f"{name}: {len(ops)} документов")
         if ops and not a.dry_run:
