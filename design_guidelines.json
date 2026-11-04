@@ -1,0 +1,240 @@
+{
+  "project_name": "НормаСмена",
+  "app_type": "saas_app / dashboard",
+  "theme": "light",
+  "ui_language": "ru",
+  "typography": {
+    "font_family_heading": "'Montserrat', 'Golos Text', system-ui, sans-serif",
+    "font_family_body": "'Inter', 'Manrope', system-ui, sans-serif",
+    "font_family_mono": "'JetBrains Mono', 'IBM Plex Mono', monospace",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,500;0,700;1,400&family=Montserrat:wght@600;700;800&display=swap",
+    "cyrillic_support": true,
+    "scale": {
+      "h1": "text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 font-heading",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-heading",
+      "h3": "text-xl sm:text-2xl font-semibold text-slate-900 font-heading",
+      "h4": "text-lg font-semibold text-slate-900",
+      "timer": "text-5xl sm:text-6xl md:text-7xl font-mono font-bold tracking-tight text-slate-900 tabular-nums",
+      "kpi_val": "text-3xl sm:text-4xl font-bold text-slate-900 font-mono tracking-tight",
+      "body": "text-base text-slate-700 leading-relaxed font-body",
+      "subtext": "text-sm text-slate-5-0 font-body",
+      "caption": "text-xs text-slate-400 font-medium uppercase tracking-wider font-mono"
+    }
+  },
+  "colors": {
+    "background_primary": "#FFFFFF",
+    "background_secondary": "#F8FAFC",
+    "background_tertiary": "#F1F5F9",
+    "sidebar_bg": "#0F172A",
+    "sidebar_fg": "#F8FAFC",
+    "sidebar_active": "#1E293B",
+    "sidebar_accent": "#2563EB",
+    "text_dark": "#0F172A",
+    "text_muted": "#64748B",
+    "border_color": "#E2E8F0",
+    "brand_primary": "#0F172A",
+    "brand_navy": "#1E293B",
+    "accent_blue": "#2563EB",
+    "accent_blue_hover": "#1D4ED8",
+    "accent_green": "#059669",
+    "accent_green_light": "#ECFDF5",
+    "accent_amber": "#D97706",
+    "accent_purple": "#7C3AED",
+    "categories": {
+      "main_work": {
+        "name": "Основная работа",
+        "bg": "#EFF6FF",
+        "text": "#1D4ED8",
+        "border": "#BFDBFE",
+        "indicator": "#2563EB",
+        "badge": "bg-blue-50 text-blue-700 border-blue-200"
+      },
+      "auxiliary_work": {
+        "name": "Вспомогательная работа",
+        "bg": "#ECFDF5",
+        "text": "#047857",
+        "border": "#A7F3D0",
+        "indicator": "#10B981",
+        "badge": "bg-emerald-50 text-emerald-700 border-emerald-200"
+      },
+      "rest": {
+        "name": "Отдых и личные надобности",
+        "bg": "#FFFBEB",
+        "text": "#B45309",
+        "border": "#FDE68A",
+        "indicator": "#F59E0B",
+        "badge": "bg-amber-50 text-amber-700 border-amber-200"
+      },
+      "prep_final": {
+        "name": "Подготовительно-заключительная",
+        "bg": "#F5F3FF",
+        "text": "#6D28D9",
+        "border": "#DDD6FE",
+        "indicator": "#8B5CF6",
+        "badge": "bg-purple-50 text-purple-700 border-purple-200"
+      }
+    }
+  },
+  "layout_architecture": {
+    "structure": "SaaS Admin Dashboard with Collapsible/Fixed Left Sidebar + Top Header Bar + Main Scrollable Canvas",
+    "sidebar_width": "w-64 flex-shrink-0 bg-slate-900 text-slate-100 flex flex-col justify-between border-r border-slate-800",
+    "header_height": "h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs",
+    "main_container": "flex-1 bg-slate-50 min-h-screen p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6",
+    "card_style": "bg-white border border-slate-200 rounded-xl shadow-sm p-5 sm:p-6 transition-all hover:border-slate-300",
+    "timer_card_style": "bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden"
+  },
+  "screens": [
+    {
+      "id": "auth",
+      "name": "Вход в систему",
+      "route": "/login",
+      "components": [
+        "SaaS brand logo block (НормаСмена)",
+        "Email & Password form inputs with validation",
+        "Submit login button",
+        "Quick demo credentials preset selector (for rapid testing)",
+        "Trust badges / Product benefit summary sidebar panel"
+      ]
+    },
+    {
+      "id": "create_study",
+      "name": "Создание исследования",
+      "route": "/studies/new",
+      "components": [
+        "Study title input (Название исследования / Замера)",
+        "Employee details: ФИО сотрудника, Должность, Подразделение / Цех",
+        "Shift parameters: Дата проведения, Длительность смены (часов, минут), Единица измерения продукции (шт, кг, м², тонны и т.д.)",
+        "Notes & Observations input area (Примечание)",
+        "Action button: 'Начать исследование' (redirects to chronometry screen)"
+      ]
+    },
+    {
+      "id": "chronometry",
+      "name": "Экран хронометража",
+      "route": "/studies/:id/timer",
+      "components": [
+        "Study Metadata Header Bar (ФИО, должность, дата, смена, статус: ' В процессе' / 'Завершено')",
+        "Prominent Live Digital Timer Widget (HH:MM:SS with high visibility contrast, pause/resume, reset)",
+        "Process Category Quick Selector Cards/Tabs (4 main color-coded categories + custom category picker)",
+        "Active Operation Input Controls: Название операции, Поле ввода текущего объёма, Текстовое примечание/комментарий",
+        "Action Controls Bar: 'Начать замер' (Green), 'Завершить замер' (Red), 'Переключить процесс' (Blue)",
+        "Post-Measurement Dialog Modal: Input accurate output volume (Объём выработки) upon finishing a slice",
+        "Measurements Table Grid: Timestamp, Category Badge, Operation, Duration (min/sec), Volume, Comment, Edit/Delete actions, Type Filters"
+      ]
+    },
+    {
+      "id": "norm_calculation",
+      "name": "Расчёт норм выработки",
+      "route": "/studies/:id/norms",
+      "components": [
+        "Operations Breakdown Summary Table (Время суммарно, объём, производительность в час, время на единицу)",
+        "Variant 1 Card: Расчёт по чистому времени основной работы (Net primary work time norm)",
+        "Variant 2 Card: Расчёт по фактической структуре смены (Actual shift structure norm taking prep & rest into account)",
+        "Norm Calculation Formula Explanations & Tooltips",
+        "Data Scarcity Alert Warning Banner (Warning if total sample time is insufficient for statistically reliable norms)"
+      ]
+    },
+    {
+      "id": "analytics",
+      "name": "Аналитика и отчёты",
+      "route": "/analytics",
+      "components": [
+        "KPI Metrics Cards Suite (Общее время замеров, Коэффициент полезного времени, Производительность, Выполнение нормы %)",
+        "Recharts Pie Chart: Структура рабочего времени по 4 категориям процессов",
+        "Recharts Bar Chart: Производительность по отдельным операциям",
+        "Recharts Composed Chart: Сравнение Факт vs Норма",
+        "Export to PDF / CSV / Print trigger button"
+      ]
+    },
+    {
+      "id": "history",
+      "name": "История исследований",
+      "route": "/studies",
+      "components": [
+        "Search & Filter toolbar (by Employee, Department, Date Range, Status)",
+        "Studies Table / Bento Grid Cards with status pills, employee avatar/initials, total records",
+        "Item Actions Menu: 'Открыть', 'Продолжить замер', 'Дублировать / Копировать', 'Удалить'",
+        "Pagination & Quick Sort controls"
+      ]
+    },
+    {
+      "id": "categories",
+      "name": "Категории процессов (CRUD)",
+      "route": "/categories",
+      "components": [
+        "Categories Management Table (Default 4 categories protected + Custom user categories)",
+        "Add/Edit Category Modal Dialog (Category Name, Color Picker, Icon Picker, Is Rest/Productive Flag)",
+        "Delete Confirmation Alert"
+      ]
+    }
+  ],
+  "testing_and_automation": {
+    "data_testid_requirement": "MANDATORY on all interactive and key data display elements in kebab-case format",
+    "test_ids_examples": [
+      "data-testid='login-email-input'",
+      "data-testid='login-password-input'",
+      "data-testid='login-submit-button'",
+      "data-testid='nav-link-chronometry'",
+      "data-testid='nav-link-history'",
+      "data-testid='nav-link-analytics'",
+      "data-testid='nav-link-categories'",
+      "data-testid='create-study-form-submit'",
+      "data-testid='timer-display'",
+      "data-testid='timer-start-button'",
+      "data-testid='timer-stop-button'",
+      "data-testid='timer-switch-button'",
+      "data-testid='category-tab-main-work'",
+      "data-testid='category-tab-auxiliary'",
+      "data-testid='category-tab-rest'",
+      "data-testid='category-tab-prep-final'",
+      "data-testid='measurements-table'",
+      "data-testid='measurements-filter-select'",
+      "data-testid='norm-variant-1-card'",
+      "data-testid='norm-variant-2-card'",
+      "data-testid='analytics-pie-chart'",
+      "data-testid='analytics-bar-chart'",
+      "data-testid='scarcity-warning-banner'",
+      "data-testid='history-search-input'",
+      "data-testid='history-study-item'"
+    ]
+  },
+  "chart_libraries": {
+    "primary": "recharts",
+    "chart_types": [
+      "PieChart with Custom ResponsiveContainer and Legend",
+      "BarChart with Custom Tooltip and Grids",
+      "ComposedChart for Fact vs Norm comparison"
+    ],
+    "chart_colors": ["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#64748B"]
+  },
+  "icons": {
+    "library": "lucide-react",
+    "key_icons": {
+      "timer": "Timer",
+      "main_work": "Briefcase",
+      "auxiliary": "Wrench",
+      "rest": "Coffee",
+      "prep_final": "ClipboardCheck",
+      "analytics": "BarChart3",
+      "history": "History",
+      "categories": "Sliders",
+      "calculator": "Calculator",
+      "user": "User",
+      "plus": "Plus",
+      "trash": "Trash2",
+      "edit": "Edit2"
+    }
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "You are building 'НормаСмена' - a production time-study and work-norm calculator SaaS application in Russian.",
+    "Ensure all user text, tables, headers, tooltips, buttons, modal labels, chart labels, and toasts are strictly written in clean Russian.",
+    "All interactive elements (buttons, inputs, tables, tabs, links, modals) MUST contain descriptive kebab-case 'data-testid' attributes.",
+    "Use standard React .js / .jsx file structure (not TypeScript .tsx).",
+    "Use Shadcn UI primitives (dialog, dropdown-menu, select, tabs, table, badge, card, input, button, tooltip) and Sonner toasts.",
+    "The Live Digital Timer must be large, high-contrast, and update accurately every second using standard web API / requestAnimationFrame or setInterval.",
+    "The 4 core process categories must use distinct badges and background highlights: Blue for Main Work, Emerald for Auxiliary Work, Amber for Rest/Personal, Purple for Prep/Final.",
+    "Ensure calculations for Variant 1 (pure main work time) and Variant 2 (actual shift composition ratio) are mathematically accurate, clearly presented with formula cards and data-scarcity warnings when total recorded sample time is under threshold.",
+    "Do NOT rely on transparent backgrounds for modals or floating headers. Use solid white bg-white or bg-slate-900 for dark components with crisp borders.",
+    "Support full responsive layouts: Sidebar collapsible on mobile screens with hamburger menu."
+  ]
+}
