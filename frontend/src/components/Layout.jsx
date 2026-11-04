@@ -56,7 +56,7 @@ export default function Layout() {
         <SidebarBody />
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="p-0 w-64 border-slate-800 bg-slate-900">
+        <SheetContent side="left" className="p-0 w-64 border-slate-800 bg-slate-900 [&>button]:text-white [&>button]:opacity-80">
           <SheetTitle className="sr-only">Навигация</SheetTitle>
           <SidebarBody onClick={() => setOpen(false)} />
         </SheetContent>

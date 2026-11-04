@@ -42,7 +42,10 @@ function validate(f) {
 export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
   const [f, setF] = useState(() => initialForm(study));
   const [errors, setErrors] = useState({});
-  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    setF((p) => ({ ...p, [k]: e.target.value }));
+    setErrors((p) => ({ ...p, [k]: undefined, ...(k === "hours" || k === "minutes" ? { shift: undefined } : {}) }));
+  };
 
   const submit = (e) => {
     e.preventDefault();

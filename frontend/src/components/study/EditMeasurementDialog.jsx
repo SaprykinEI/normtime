@@ -34,7 +34,8 @@ export default function EditMeasurementDialog({ measurement: m, categories, onCl
     onSave({
       category_id: f.category_id, operation: f.operation, unit: f.unit, comment: f.comment,
       ...(v === "" ? { clear_volume: true } : { volume: Number(v) }),
-      start_at: start.toISOString(), ...(m.end_at ? { end_at: end.toISOString() } : {}),
+      ...(f.start !== toLocalInput(m.start_at) ? { start_at: start.toISOString() } : {}),
+      ...(m.end_at && f.end !== toLocalInput(m.end_at) ? { end_at: end.toISOString() } : {}),
     });
   };
 

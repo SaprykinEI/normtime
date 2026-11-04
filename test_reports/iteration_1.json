@@ -1,0 +1,45 @@
+{
+  "summary": "First full E2E run of НормаСмена (backend pytest 15/15 + Playwright UI desktop/mobile). Everything requested works: auth 401/redirect to /sign-in, study form validation, the server-anchored timer that survives a reload, 409 on a second start, the stop→volume dialog (volume required for main work, 'Указать позже' → 'не указан' + info warning), switch (same timestamp), filter/edit/delete with recompute, norm formulas V1 and V2 (checked with exact numbers), planned-time edit recomputing V1, scarcity warnings, analytics charts on the tab and on /analytics, complete (auto-stops) and reopen, history search/date/department/copy/continue/delete, categories CRUD and protections, two-user isolation, and mobile hamburger menu. One significant bug: a measurement that started via 'Сменить процесс' cannot be edited in the UI (always 422 overlap).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/categories (user_categories)", "issue": "Default categories are seeded lazily without a unique index or upsert. Concurrent first requests could create duplicate defaults. Not reproduced with 4 parallel requests, but the race is possible. Add a unique index on (user_id, kind) for is_default=true, or upsert."},
+      {"endpoint": "PUT /api/measurements/{id}", "issue": "The overlap check is exact to the microsecond. Together with the frontend cutting times to whole seconds, this causes the critical UI bug below. Consider allowing up to 1s of tolerance or having the backend cut times to seconds on save."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "EditMeasurementDialog", "issue": "The dialog ALWAYS sends start_at/end_at taken from datetime-local inputs, which drop milliseconds, even when the user only changes volume, comment or category. For a measurement started via 'Сменить процесс', start_at equals the previous measurement's end_at with microseconds (e.g. 15:00:03.363499). Sending 15:00:03.000 overlaps the previous one, so the backend returns 422 'Интервал пересекается с другим замером этого исследования' and the user cannot edit that row at all. Reproduced in the UI (edit comment on the switched row → error toast, dialog stays open) and via API (/tmp/switch_edit.py logic). Editing also silently rewrites the durations of other rows (row 2 went from 00:00:02 to 00:00:03 after a volume-only edit).", "selector": "[data-testid='edit-save-button']", "priority": "HIGH"},
+      {"component": "StudyForm", "issue": "The shift validation error ('Смена: от 1 минуты…') stays visible after the user fixes the hours, until the next submit.", "selector": "[data-testid='form-error']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Measurement row vs norms KPI", "issue": "The row productivity uses duration_sec rounded to 0.1s (e.g. 1 406,25) while the report uses unrounded seconds (1 405,2). The small mismatch is visible to the user. The header 'Время замеров' (00:00:37) also differs from the sum of rounded row durations (36s).", "affected_selectors": ["[data-testid^='measurement-prod-']"]}
+    ],
+    "design_issues": [
+      {"screen": "New study form / History filter / Edit measurement", "issues": ["The native browser date input (type=date, shows mm/dd/yyyy in an en-US locale) is used instead of a shadcn Calendar/Popover date picker; it is not localized to Russian", "The edit dialog uses native datetime-local with an AM/PM display"]},
+      {"screen": "Mobile drawer", "issues": ["The close button in the mobile nav drawer shows as an empty outlined square (focus ring, no visible X icon)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_normasmena_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Fix EditMeasurementDialog so it only sends start_at/end_at when the user actually changed them (compare with toLocalInput(original)). Or keep the original ISO value when the seconds-level value is unchanged. Optionally, add a sub-second tolerance in the backend overlap check.",
+    "Clear the StudyForm field error when the field value changes",
+    "Use a single rounding source for row productivity and the report productivity",
+    "Optional: replace native date/datetime inputs with shadcn Calendar plus a time input in ru locale",
+    "Optional: make default-category seeding idempotent (unique index/upsert)"
+  ],
+  "critical_code_review_comments": [
+    "server.py update_measurement: the overlap check compares exact microsecond timestamps. Adjacent measurements produced by switch share the exact same timestamp, so any client that cuts times to whole seconds will hit false overlaps.",
+    "server.py user_categories: check-then-insert seeding is not atomic.",
+    "server.py update_measurement / delete_measurement do not check whether the study is completed (edits are allowed on completed studies). This is probably intended, but confirm.",
+    "copy_study copies only finished measurements (active:false). That is correct, but the copy keeps the original 'date' and all planned values. Fine."
+  ],
+  "updated_files": ["/app/backend/tests/test_normasmena_api.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "~93% (all requested flows pass except editing switched measurements)"},
+  "test_credentials": "tester+clerk_test@example.com (primary), tester2+clerk_test@example.com (isolation; created by clerk_ticket.py). A race-test user race<N>+clerk_test@example.com was also created in Clerk.",
+  "seed_data_creation": "None left. All TEST_ studies and TEST_ categories created during the run were deleted by id.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login for UI: python3 /app/scripts/clerk_ticket.py <email> → /sign-in?__clerk_ticket=<t>, then wait 5s. API: same script with 'token'. pytest: cd /app/backend && python -m pytest tests/test_normasmena_api.py (pytest.ini uses xdist). Playwright fill on datetime-local fails ('Malformed value') when seconds are :00, so use non-zero seconds. To retest the main bug: start → switch → stop → edit the last row (the switched one) → change the comment → save → must succeed.",
+  "rca of the issue": "Switch sets prev.end_at = new.start_at = now_iso() with microseconds. EditMeasurementDialog converts these to datetime-local (seconds precision) and always sends start_at back. new.start_at becomes X.000 < prev.end_at X.363, so the overlap check s1 < e2 && s2 < e1 is true → 422. Reproduction: /tmp/switch_edit.py (API) and the UI flow above. Mitigation: send times only when they were edited, and/or cut times to seconds on the server in start/stop/switch."
+}

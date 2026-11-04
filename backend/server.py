@@ -33,6 +33,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "categories": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("user_id", ASCENDING), ("order", ASCENDING)], name="user_order"),
+        IndexModel([("user_id", ASCENDING), ("kind", ASCENDING)], name="one_default_per_kind", unique=True,
+                   partialFilterExpression={"is_default": True}),
     ],
     "studies": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
@@ -70,7 +72,7 @@ HEX = r"^#[0-9A-Fa-f]{6}$"
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def strip(v):
@@ -136,7 +138,8 @@ async def user_categories(uid: str) -> list:
         for i, (kind, name, color, icon) in enumerate(DEFAULT_CATEGORIES):
             doc = {"id": str(uuid.uuid4()), "user_id": uid, "name": name, "color": color, "icon": icon,
                    "kind": kind, "is_default": True, "order": i, "created_at": now_iso()}
-            await db.categories.insert_one(doc)
+            with suppress(DuplicateKeyError):
+                await db.categories.insert_one(doc)
         cats = await db.categories.find({"user_id": uid}, {"_id": 0}).sort("order", 1).to_list(500)
     return cats
 
@@ -375,12 +378,12 @@ async def update_measurement(mid: str, body: MeasurementUpdate, user=Depends(req
     elif body.volume is not None:
         upd["volume"] = body.volume
 
-    start_at = body.start_at.astimezone(timezone.utc).isoformat() if body.start_at else m["start_at"]
+    start_at = body.start_at.astimezone(timezone.utc).replace(microsecond=0).isoformat() if body.start_at else m["start_at"]
     end_at = m["end_at"]
     if body.end_at is not None:
         if m["active"]:
             raise HTTPException(409, "Нельзя изменить время окончания идущего замера")
-        end_at = body.end_at.astimezone(timezone.utc).isoformat()
+        end_at = body.end_at.astimezone(timezone.utc).replace(microsecond=0).isoformat()
     if body.start_at or body.end_at:
         now = datetime.now(timezone.utc)
         if datetime.fromisoformat(start_at) > now or (end_at and datetime.fromisoformat(end_at) > now):
