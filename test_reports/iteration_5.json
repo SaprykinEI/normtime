@@ -1,0 +1,17 @@
+{
+  "summary": "Iteration 5: tested the optional equipment_name / trailer_name / field_number fields and the removal of the 'Критерии достоверности прогноза' block from the UI. Backend: new test_study_fields.py has 6/6 passing (create with and without the fields, whitespace stripping, max length 200 -> 422, edit then GET, copy, PDF/XLSX content, legacy Mongo doc without the new fields or net_minutes: list/get/export/copy/edit). Full regression suite 55/55 passing. UI (Playwright, desktop): the three inputs are shown in the main data block; the min-measurements/min-minutes inputs and the criteria text are absent from the new-study form and the edit dialog. Create shows header-equipment/trailer/field-number, and the values survive a reload. The edit dialog is pre-filled and saves correctly; min_measurements/min_main_minutes keep their old values (a legacy study's 9/50 stayed 9/50). Copy from history keeps the fields. A study created with the fields empty works and hides the header row. A legacy study opens, shows a derived net time of 7h, saves via the edit dialog, and exports PDF/XLSX (200). Timer start/stop, norms tab and analytics tab still render. `yarn build` and backend import both OK.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_study_fields.py", "/app/backend/tests/legacy_helper.py", "/app/backend/tests/ui_verify_cleanup.py", "/app/test_reports/pytest/iter5_fields.xml", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Saving a legacy study via the edit dialog permanently writes the derived net_minutes and other_time_comment into the document, because the form sends them back. This is acceptable and consistent with earlier behaviour; noted for awareness.",
+    "The studies list search ($or on employee_name/title/department/position) does not include the new equipment/field fields. Optional enhancement if users want to search by machine or field."
+  ],
+  "updated_files": ["/app/backend/tests/test_study_fields.py", "/app/backend/tests/legacy_helper.py", "/app/backend/tests/ui_verify_cleanup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Only TEST_ studies for tester+clerk_test@example.com, including one TEST_legacy doc inserted into Mongo. All were deleted by id afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use tests/legacy_helper.py insert to create a legacy doc for UI checks and tests/ui_verify_cleanup.py delete to verify and remove TEST_ studies of the tester user. After a timer stop, a volume dialog opens and must be closed ('Указать позже') before clicking tabs. History copy stays on /studies and shows a toast."
+}

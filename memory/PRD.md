@@ -35,6 +35,10 @@ User choices: вход по email и паролю; паузы нет — каж�
 - clerk_auth: опциональные CLERK_USE_PROXY, CLERK_PROXY_URL, CLERK_AUTHORIZED_PARTIES (без них поведение прежнее)
 - backend/.vercelignore, backend/.python-version (3.12), frontend/vercel.json (SPA rewrites), DEPLOY_VERCEL.md, scripts/transfer_data.py (перенос данных с переназначением ID пользователей Clerk)
 
+## Implemented (2026-11-07, iteration 5)
+- Необязательные поля исследования: Наименование техники, Наименование прицепного устройства, Номер участка или поля (форма, редактирование, копия, шапка, PDF/Excel; старые исследования получают пустые значения)
+- Блок «Критерии достоверности прогноза» скрыт из UI (логика и значения min_measurements/min_main_minutes в backend сохранены)
+
 ## Backlog
 - P1: Сводная норма по нескольким исследованиям одной операции
 - P2: Локализованный выбор даты вместо системного поля браузера
