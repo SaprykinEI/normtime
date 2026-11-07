@@ -34,7 +34,7 @@ Vercel сам находит FastAPI-приложение `app` в `server.py`. 
 Проверка после деплоя: `https://<backend>/api/clerk/config` → `"enabled": true`.
 
 ## 4. Frontend (отдельный Vercel project, Root Directory = `frontend`)
-- Build Command: `yarn build`, Output Directory: `build`, Install: `yarn install`.
-- Переменная: `REACT_APP_BACKEND_URL=https://<backend-домен>` (без `/` в конце). Ключи Clerk фронтенд получает с backend.
-- Для работы прямых ссылок (`/studies/...`) добавьте `frontend/vercel.json`:
-  `{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}`
+- Framework Preset: Create React App; Build Command: `npm run build`; Output Directory: `build`; Install Command: `npm install` (используется `package-lock.json`).
+- Переменная: `REACT_APP_API_URL=https://<backend-домен>` (без `/api`). Ключи Clerk фронтенд получает с backend (`/api/clerk/config`), отдельные Clerk-переменные во frontend не нужны.
+- `frontend/vercel.json` уже есть — отдаёт `index.html` для прямых ссылок и обновления страниц (`/studies/...`).
+- В backend-проекте `CORS_ORIGINS` и `CLERK_AUTHORIZED_PARTIES` = адрес frontend.

@@ -39,6 +39,10 @@ User choices: вход по email и паролю; паузы нет — каж�
 - Необязательные поля исследования: Наименование техники, Наименование прицепного устройства, Номер участка или поля (форма, редактирование, копия, шапка, PDF/Excel; старые исследования получают пустые значения)
 - Блок «Критерии достоверности прогноза» скрыт из UI (логика и значения min_measurements/min_main_minutes в backend сохранены)
 
+## Implemented (2026-11-07, iteration 6) — frontend для Vercel
+- react/react-dom 19.0.0 → 19.2.9 (peer @clerk/react 6.17.0), удалены неиспользуемые react-day-picker и ui/calendar.jsx (конфликт с date-fns 4)
+- REACT_APP_API_URL (fallback REACT_APP_BACKEND_URL), package-lock.json для npm install, проверены npm install + CI=true npm run build
+
 ## Backlog
 - P1: Сводная норма по нескольким исследованиям одной операции
 - P2: Локализованный выбор даты вместо системного поля браузера

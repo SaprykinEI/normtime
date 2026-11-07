@@ -1,0 +1,24 @@
+{
+  "summary": "Iteration 6 (frontend only): regression of the preview app after the React 19.2.9 upgrade and Vercel prep. Static check: node_modules has react and react-dom 19.2.9; react-day-picker and calendar.jsx are gone with no imports left; there is no hardcoded localhost or preview URL in src. api.js and ClerkAuthProvider both resolve REACT_APP_API_URL || REACT_APP_BACKEND_URL, and the only other fetch is ClerkAuthProvider's /api/clerk/config. vercel.json has the SPA rewrite. UI (Playwright, desktop 1920): ticket sign-in works with no console errors, only the Clerk dev-key warning. Create study with all fields incl. equipment, trailer and field number: the header shows them and the criteria block is absent. Timer start, reload (restores the active timer), switch, and stop with the volume dialog (save) all work; 2 rows are recorded. Editing a measurement (operation, volume, comment) recalculates productivity. The category filter works (1 row, then 2). The norms tab shows V1/V2, and the analytics tab shows the worktime card and 3 charts. PDF (70KB) and XLSX (9.5KB) downloads work. Deep link and refresh work for /studies/<id>, /analytics, /categories and /studies. History search by employee, department filter, date filter (match and empty), reset, copy (stays on /studies; the fields are kept) and delete all work. Categories create, edit and delete work. /api/studies without a token returns 401. All checks passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Study page / History", "issues": ["The sonner toast (top-right) briefly covers the header action buttons ('Изменить' and 'Новое исследование') while it is visible. Cosmetic; this existed before this change."]},
+      {"screen": "History filters", "issues": ["The date filter uses the browser's native date input, which shows mm/dd/yyyy in an en-US browser inside a Russian UI. Cosmetic; this existed before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_verify_cleanup.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ClerkAuthProvider and api.js repeat the same env resolution expression. Consider exporting one BACKEND_URL constant from lib/api.js to keep them in sync. Optional.",
+    "On Vercel, REACT_APP_API_URL must be set at build time (CRA inlines it). If it is unset, the fallback is an empty string and calls go to a relative /api on the Vercel domain."
+  ],
+  "updated_files": ["/app/test_reports/iteration_6.json"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created study TEST_i6 regression (deleted via the history UI), its copy (deleted by id via ui_verify_cleanup.py) and category 'TEST_i6 cat' (deleted via the UI). No leftover data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "A ticket from clerk_ticket.py is valid for 10 min and each browser_automation run needs a fresh one. Category options in the timer use the testid category-option-<kind>-<order>. Switch can open the volume dialog; close it with volume-skip-button."
+}
