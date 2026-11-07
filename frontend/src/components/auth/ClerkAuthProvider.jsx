@@ -15,7 +15,7 @@ const appearance = {
   },
 };
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = (process.env.REACT_APP_API_URL || process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
 // Starts Clerk from the backend's runtime config, so deploy's live keys need no rebuild.
 // Must render inside <BrowserRouter> (see step 3) so Clerk navigates without reloading.

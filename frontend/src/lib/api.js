@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import axios from "axios";
 import { useAuth } from "@clerk/react";
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const API = `${(process.env.REACT_APP_API_URL || process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "")}/api`;
 
 export function useApi() {
   const { getToken } = useAuth();
