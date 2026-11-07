@@ -129,6 +129,8 @@ def build_pdf(study, ms, report, cats, tz_min):
     info = [["Сотрудник", study["employee_name"], "Дата замеров", fmt_date(study["date"])],
             ["Должность", study.get("position") or "—", "Продолжительность смены", hm(r["shift_sec"])],
             ["Подразделение", study.get("department") or "—", "Единица измерения", u],
+            ["Техника", study.get("equipment_name") or "—", "Прицепное устройство", study.get("trailer_name") or "—"],
+            ["Участок / поле", study.get("field_number") or "—", "", ""],
             ["Статус", STATUS.get(study["status"], study["status"]), "Замеров / общее время", f"{r['finished_count']} / {hms(r['total_sec'])}"]]
     t = Table(info, colWidths=[W * 0.15, W * 0.35, W * 0.2, W * 0.3])
     t.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "Sans"), ("FONTSIZE", (0, 0), (-1, -1), 9),
@@ -254,6 +256,9 @@ def build_xlsx(study, ms, report, cats, tz_min):
     summary = [
         ["Исследование", study["title"]], ["Сотрудник", study["employee_name"]],
         ["Должность", study.get("position") or ""], ["Подразделение", study.get("department") or ""],
+        ["Наименование техники", study.get("equipment_name") or ""],
+        ["Наименование прицепного устройства", study.get("trailer_name") or ""],
+        ["Номер участка или поля", study.get("field_number") or ""],
         ["Дата замеров", fmt_date(study["date"])], ["Статус", STATUS.get(study["status"], "")],
         ["Единица измерения", u], ["Примечание", study.get("note") or ""], [],
         ["РАБОЧЕЕ ВРЕМЯ СМЕНЫ"],

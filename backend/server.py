@@ -106,6 +106,9 @@ class StudyIn(BaseModel):
     employee_name: str = Field(min_length=1, max_length=200)
     position: str = Field(default="", max_length=200)
     department: str = Field(default="", max_length=200)
+    equipment_name: str = Field(default="", max_length=200)
+    trailer_name: str = Field(default="", max_length=200)
+    field_number: str = Field(default="", max_length=200)
     date: date_type
     shift_minutes: int = Field(ge=1, le=1440)
     unit: str = Field(min_length=1, max_length=40)
@@ -114,7 +117,8 @@ class StudyIn(BaseModel):
     min_main_minutes: int = Field(default=30, ge=1, le=1440)
     net_minutes: int = Field(ge=1, le=1440)
     other_time_comment: str = Field(default="", max_length=1000)
-    strip_text = field_validator("title", "employee_name", "position", "department", "unit", "note",
+    strip_text = field_validator("title", "employee_name", "position", "department", "equipment_name", "trailer_name",
+                                 "field_number", "unit", "note",
                                  "other_time_comment", mode="before")(strip)
 
     @model_validator(mode="after")
@@ -162,6 +166,8 @@ async def user_categories(uid: str) -> list:
 
 
 def with_worktime(s: dict) -> dict:
+    for k in ("equipment_name", "trailer_name", "field_number"):
+        s.setdefault(k, "")
     # Legacy studies (before net time existed): derive it from the old planned allowances, read-only.
     if "net_minutes" not in s:
         pz, rest, aux = (s.get(k, 0) for k in ("planned_pz_min", "planned_rest_min", "planned_aux_min"))

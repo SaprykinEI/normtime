@@ -74,6 +74,13 @@ export default function StudyHeader({ study, report, active, offset, busy, actio
         <Stat label="Смена / чистое время" value={`${fmtHM(study.shift_minutes * 60)} / ${fmtHM(study.net_minutes * 60)}`} testid="header-shift" />
         <Stat label="Время замеров" value={fmtHMS(report.total_sec + live)} testid="header-total-time" mono />
         <Stat label="Замеров" value={count} testid="header-count" mono />
+        {(study.equipment_name || study.trailer_name || study.field_number) && (
+          <>
+            <Stat label="Техника" value={study.equipment_name || "—"} testid="header-equipment" />
+            <Stat label="Прицепное устройство" value={study.trailer_name || "—"} testid="header-trailer" />
+            <Stat label="Участок / поле" value={study.field_number || "—"} testid="header-field-number" />
+          </>
+        )}
       </div>
       <Dialog open={edit} onOpenChange={setEdit}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">

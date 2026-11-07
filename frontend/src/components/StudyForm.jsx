@@ -20,6 +20,7 @@ export function initialForm(s) {
   return {
     title: s?.title || "", employee_name: s?.employee_name || "", position: s?.position || "",
     department: s?.department || "", date: s?.date || todayStr(),
+    equipment_name: s?.equipment_name || "", trailer_name: s?.trailer_name || "", field_number: s?.field_number || "",
     ...workTimeFromStudy(s),
     unit: s?.unit || "Шт", note: s?.note || "",
     min_measurements: String(s?.min_measurements ?? 5), min_main_minutes: String(s?.min_main_minutes ?? 30),
@@ -32,8 +33,6 @@ function validate(f) {
   if (!f.employee_name.trim()) e.employee_name = "Укажите ФИО сотрудника";
   if (!f.date) e.date = "Укажите дату";
   if (!f.unit.trim()) e.unit = "Укажите единицу измерения";
-  if (!(Number(f.min_measurements) >= 1)) e.min_measurements = "Не менее 1";
-  if (!(Number(f.min_main_minutes) >= 1)) e.min_main_minutes = "Не менее 1 мин";
   return e;
 }
 
@@ -55,6 +54,7 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
     if (Object.keys(errs).length) return;
     onSubmit({
       title: f.title, employee_name: f.employee_name, position: f.position, department: f.department,
+      equipment_name: f.equipment_name, trailer_name: f.trailer_name, field_number: f.field_number,
       date: f.date, ...workTimePayload(f), unit: f.unit, note: f.note,
       min_measurements: Number(f.min_measurements), min_main_minutes: Number(f.min_main_minutes),
     });
@@ -75,6 +75,15 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
         <Field label="Подразделение">
           <Input value={f.department} onChange={set("department")} placeholder="Цех упаковки" data-testid="study-department-input" />
         </Field>
+        <Field label="Наименование техники">
+          <Input value={f.equipment_name} onChange={set("equipment_name")} maxLength={200} placeholder="Например: трактор МТЗ-82" data-testid="study-equipment-input" />
+        </Field>
+        <Field label="Наименование прицепного устройства">
+          <Input value={f.trailer_name} onChange={set("trailer_name")} maxLength={200} placeholder="Например: борона БДТ-3" data-testid="study-trailer-input" />
+        </Field>
+        <Field label="Номер участка или поля">
+          <Input value={f.field_number} onChange={set("field_number")} maxLength={200} placeholder="Например: поле №7" data-testid="study-field-number-input" />
+        </Field>
         <Field label="Дата проведения замеров *" error={errors.date}>
           <Input type="date" value={f.date} onChange={set("date")} data-testid="study-date-input" />
         </Field>
@@ -94,20 +103,6 @@ export default function StudyForm({ study, onSubmit, submitLabel, busy }) {
         </Field>
       </div>
       <WorkTimeFields value={f} onChange={update} errors={errors} />
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
-        <div>
-          <div className="text-sm font-semibold text-slate-800">Критерии достоверности прогноза</div>
-          <p className="text-xs text-slate-500">При меньшем объёме данных приложение предупредит, что прогноз недостаточно достоверен.</p>
-        </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <Field label="Минимум замеров основной работы" error={errors.min_measurements}>
-            <Input type="number" min="1" value={f.min_measurements} onChange={set("min_measurements")} data-testid="study-min-measurements-input" />
-          </Field>
-          <Field label="Минимум времени основной работы, мин" error={errors.min_main_minutes}>
-            <Input type="number" min="1" value={f.min_main_minutes} onChange={set("min_main_minutes")} data-testid="study-min-minutes-input" />
-          </Field>
-        </div>
-      </div>
       <Button type="submit" size="lg" disabled={busy} className="bg-slate-900 hover:bg-slate-800 w-full sm:w-auto" data-testid="study-form-submit">
         {submitLabel}
       </Button>
