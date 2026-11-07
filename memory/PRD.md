@@ -43,6 +43,10 @@ User choices: вход по email и паролю; паузы нет — каж�
 - react/react-dom 19.0.0 → 19.2.9 (peer @clerk/react 6.17.0), удалены неиспользуемые react-day-picker и ui/calendar.jsx (конфликт с date-fns 4)
 - REACT_APP_API_URL (fallback REACT_APP_BACKEND_URL), package-lock.json для npm install, проверены npm install + CI=true npm run build
 
+## Implemented (2026-11-07, iteration 7) — автономный frontend
+- public/index.html: убрана аналитика PostHog (Emergent), скрипт emergent-main.js грузится только на *.emergentagent.com, заголовок «НормаСмена»
+- @emergentbase/overlay и visual-edits перенесены в optionalDependencies (используются только dev-сервером в Emergent)
+
 ## Backlog
 - P1: Сводная норма по нескольким исследованиям одной операции
 - P2: Локализованный выбор даты вместо системного поля браузера
