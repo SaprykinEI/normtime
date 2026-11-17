@@ -126,8 +126,8 @@ def verify_session_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
     # Optional: CLERK_AUTHORIZED_PARTIES=https://app.example.com,... restricts the token's origin (azp).
     parties = [p.strip().rstrip("/") for p in os.environ.get("CLERK_AUTHORIZED_PARTIES", "").split(",") if p.strip()]
-    #if parties and claims.get("azp") and claims["azp"].rstrip("/") not in parties:
-     #   raise HTTPException(status_code=401, detail="Invalid session origin")
+    if parties and claims.get("azp") and claims["azp"].rstrip("/") not in parties:
+        raise HTTPException(status_code=401, detail="Invalid session origin")
     return claims
 
 
